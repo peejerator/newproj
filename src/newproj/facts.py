@@ -28,9 +28,21 @@ BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
 # Text that only mentions the word, such as "A TODO list app", is not a placeholder.
 PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
 DESCRIBING = re.compile(r"(?i)##\s+(?:project|about|overview|description|introduction)\s*$")
-# What the template writes next to the description in README.md and AGENTS.md.
-TEMPLATE_LINES = re.compile(r"Instructions for people and AI agents working on this project are in "
-                            r"\[`AGENTS\.md`\]\(AGENTS\.md\)\.|Name: `[^`]*`")
+# Paragraphs that explain AGENTS.md, or point to it as the template's README.md does.
+ABOUT_THE_FILE = re.compile(r"(?i)(?:this (?:file|document)\b|(?:project |agent )?(?:instructions|guidance|guidelines)\b)")
+NOT_PROSE = re.compile(r"Name: `[^`]*`|(?:[-*+]\s+)?\[[^\]]*\]\([^)]*\)")
+# Removes what is not text, and gives every heading the form `# Title` in a block of its own.
+MARKUP = [
+    (re.compile(r"<!--.*?-->", re.DOTALL), ""),
+    (re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.DOTALL | re.MULTILINE), ""),
+    (re.compile(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\)"), ""),
+    (re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.DOTALL | re.IGNORECASE), r"\n# \1\n"),
+    (re.compile(r"<h2\b[^>]*>(.*?)</h2>", re.DOTALL | re.IGNORECASE), r"\n## \1\n"),
+    (re.compile(r"</?[a-zA-Z][^>]*>"), ""),
+    (re.compile(r"^(.*\w.*)\n=+[ \t]*$", re.MULTILINE), r"# \1"),
+    (re.compile(r"^(.*\w.*)\n-{2,}[ \t]*$", re.MULTILINE), r"## \1"),
+    (re.compile(r"^(#{1,6}[ \t].*)$", re.MULTILINE), r"\n\1\n"),
+]
 HEADING = re.compile(r"^#{1,6}\s")
 
 
@@ -54,7 +66,7 @@ class Fact:
             return False
         if self.filled:
             return re.search(self.filled, text, re.MULTILINE) is None
-        return not has_description(name, text)
+        return not has_description(text)
 
 
 def command(name: str, label: str, filled: str) -> Fact:
@@ -77,7 +89,7 @@ COMMANDS = [
     command("build", "Build", r"build"),
     command("test", "Test", r"(?:run\s+)?(?:the\s+)?tests?"),
     command("run", "Run", r"run"),
-    command("lint", "Lint and format", r"(?:lint|format)(?:\s*(?:and|or|/|,)\s*(?:lint|format))?"),
+    command("lint", "Lint and format", r"(?:lint|format)(?:\s*(?:and|or|&|/|,)\s*(?:lint|format))?"),
 ]
 # These two rules are free text, so only their labels count as filled in: other wording cannot be told apart
 # from a line that merely mentions commits or formal tasks.
@@ -105,18 +117,20 @@ def placeholders(text: str) -> Iterator[tuple[int, str]]:
             yield number, line.strip()
 
 
-def has_description(name: str, text: str) -> bool:
-    """Whether the file describes the project: prose in a section such as '## Project', or below the title.
-
-    The text below the title of AGENTS.md counts only without such a section; the template's explains the file.
-    """
-    lines = text.splitlines()
-    describes = name != "AGENTS.md" or not any(DESCRIBING.match(line) for line in lines)
-    for line in lines:
-        if line.startswith("## "):
-            describes = DESCRIBING.match(line) is not None
-        elif describes and line.strip() and not HEADING.match(line) and not TEMPLATE_LINES.fullmatch(line.strip()):
-            return True
+def has_description(text: str) -> bool:
+    """Whether AGENTS.md or README.md describes the project: prose below the title, or in a section such as
+    '## Project'. Badges, code, comments, link lists, and text about the file itself are not a description."""
+    for pattern, replacement in MARKUP:
+        text = pattern.sub(replacement, text)
+    describes = True
+    for block in re.split(r"\n\s*\n", text):
+        block = block.strip()
+        if HEADING.match(block):
+            if block.startswith("## "):
+                describes = DESCRIBING.match(block) is not None
+        elif describes and not ABOUT_THE_FILE.match(block):
+            if any(re.search(r"\w", line) and not NOT_PROSE.fullmatch(line.strip()) for line in block.splitlines()):
+                return True
     return False
 
 
@@ -284,11 +298,11 @@ def ask(answers: dict[str, object], wanted: list[Fact], todo: bool = True) -> No
             answers[COPYRIGHT_HOLDER.key] = ask_fact(COPYRIGHT_HOLDER, todo)
 
 
-def summary(answers: dict[str, object]) -> str:
-    """What the user marked `todo` and what they skipped, each with its files."""
+def open_items(answers: dict[str, object]) -> str:
+    """What the user marked `todo` and what they skipped, each with its files. Empty when there is nothing."""
     blocks = []
     for answer, title in ((TODO, "Marked TODO, to fill in:"), (SKIP, "Skipped, left out:")):
         items = [f"  {fact.label} ({', '.join(fact.files)})" for fact in FACTS if answers.get(fact.key) == answer]
         if items:
             blocks.append("\n".join([title, *items]))
-    return "\n" + ("\n".join(blocks) or "Nothing is left to fill in.")
+    return "\n".join(blocks)

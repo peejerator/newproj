@@ -677,12 +677,26 @@ def test_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> 
     ("description", "README.md", "A linter for AGENTS.md files.", True),
     ("description", "AGENTS.md", "## Project\n\nName: `demo`\n\nA linter for AGENTS.md files.", True),
     ("description", "AGENTS.md", "## Project\n\nName: `demo`", False),
+    ("description", "AGENTS.md", "This file provides guidance to coding agents\nin this repository.", False),
+    ("description", "AGENTS.md", "Project instructions for AI agents. Keep this file short.", False),
+    ("description", "AGENTS.md", "`demo` counts words.\n\n## Commands", True),
+    ("description", "README.md", "[![CI](https://x/ci.svg)](https://x)\n<!-- badges -->\n\n- [Usage](#usage)", False),
+    ("description", "README.md", "```\nnpm install\n```", False),
+    ("description", "README.md", "Instructions for people and AI agents are in [`AGENTS.md`](AGENTS.md).", False),
     ("description", "README.md", "## About\n\nCounts words.", True),
     ("description", "README.md", "## Build\n\nUse make.", False),
 ])
 def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: bool) -> None:
     fact = next(fact for fact in facts.FACTS if fact.key == key)
     assert fact.missing(name, f"# Demo\n\n{line}\n") != filled
+
+
+@pytest.mark.parametrize("title", ["App\n===", "<h1 align=\"center\">App</h1>", "# App"])
+def test_a_title_is_not_a_description(title: str) -> None:
+    assert not facts.has_description(f"{title}\n")
+    assert not facts.has_description(f"{title}\n\nInstall\n-------\n\nUse make.\n")
+    assert facts.has_description(f"{title}\n\nCounts words.\n")
+    assert facts.has_description(f"{title}\n\nAbout\n-----\n\nCounts words.\n")
 
 
 def test_placeholders_of_earlier_templates(project: Path, capfd: pytest.CaptureFixture[str]) -> None:

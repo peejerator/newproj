@@ -243,13 +243,15 @@ def main(args: argparse.Namespace) -> int:
     except Exception as error:  # Copier removes a destination it created when rendering fails.
         print(f"newproj new: copier copy failed: {error}", file=sys.stderr)
         return 1
-    return finish(args, owner, target, starter, facts.summary(answers))
+    return finish(args, owner, target, starter, facts.open_items(answers))
 
 
-def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool, summary: str) -> int:
-    """Lock, commit, and publish the rendered project, then print the summary."""
+def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool, open_items: str) -> int:
+    """Lock, commit, and publish the rendered project, then print the open items."""
     if starter and not lock(target):
         print_unlocked(args, owner, target)
+        if open_items:
+            print(f"\n{open_items}")
         return 1
     files = generated_files(target)
     try:
@@ -257,8 +259,10 @@ def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool, su
     except RuntimeError as error:
         print(f"newproj new: {error}", file=sys.stderr)
         print(f"The rendered files are in {shown(target)}.", file=sys.stderr)
+        if open_items:
+            print(f"\n{open_items}")
         return 1
     print(f"Created {shown(target)} and committed {len(files)} files: {message}", flush=True)
     code = 0 if args.no_remote else publish(args, owner, target)
-    print(summary, flush=True)
+    print(f"\n{open_items or 'Nothing is left to fill in.'}", flush=True)
     return code

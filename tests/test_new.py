@@ -453,13 +453,14 @@ def test_starter_without_uv_writes_nothing(terminal: bool, env: Env, monkeypatch
 
 def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
     env.monkeypatch.setenv("FAKE_UV_MODE", "fail")
-    assert newproj("new", "demo", *python_options(), "--template-path", str(env.template)) == 1
+    args = python_options(commits="skip")
+    assert newproj("new", "demo", *args, "--template-path", str(env.template)) == 1
     project = env.work / "demo"
     assert (project / "pyproject.toml").is_file()
     assert not (project / ".git").exists()
     assert env.gh_calls() and not any(call.startswith("repo create") for call in env.gh_calls())
-    err = capfd.readouterr().err
-    assert "Nothing is left" not in err
+    out, err = capfd.readouterr()
+    assert last_block(out) == ["Skipped, left out:", "  who makes commits (AGENTS.md)"]
     steps = [line.strip() for line in err.split("finish with:")[1].strip().splitlines()]
     assert steps[:2] == [f"cd {project}", "uv lock"]
     assert steps[-2:] == ["gh repo create fake-user/demo --private --source . --remote origin --push",
@@ -512,7 +513,7 @@ def uv_cache() -> str:
     return subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=True).stdout.strip()
 
 
-@pytest.mark.parametrize("name", ["demo", "json", "lib", "version"])  # renamed, ignored, and used in the test
+@pytest.mark.parametrize("name", ["demo", "json", "lib", "version", "foo-stubs"])  # renamed, ignored, used in the test, special in uv
 def test_starter_commands_work(name: str, uv_cache: str, env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     """With the real uv, which needs the network when its cache is empty: every listed command exits 0."""
     for fake in env.bin.glob("uv*"):

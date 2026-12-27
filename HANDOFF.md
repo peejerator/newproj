@@ -30,10 +30,10 @@ complete
 
 ## Validation
 
-- PASS | uv run pytest | 675 passed, 1 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
+- PASS | uv run pytest | 685 passed, 1 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
 - PASS | newproj new word-count in a pseudo-terminal with Python, then every command its AGENTS.md lists | all exit 0, working tree clean after them, covers AC-1 and AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | git diff 12712faf -- docs/spec.md | empty, covers AC-9 | Linux | implementer
-- PASS | newproj new with 17 names used in the starter's code or skipped by ruff (version, expected, capsys, app, node-modules, ...), then the listed commands | all exit 0, package linted, covers AC-4 | Linux, uv 0.13.1 | implementer
+- PASS | newproj new with 17 names special to uv, ruff, or the starter (foo-stubs, version, app, node-modules, ...), then the listed commands | all exit 0, covers AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | newproj new with 53 risky Python project names (ignored directories, standard library modules, tool names), then the listed commands | all exit 0, package committed, covers AC-4 | Linux, uv 0.13.1 | implementer
 - NOT RUN | CI on macOS and Windows | runs after the user pushes | GitHub Actions | implementer
 - PASS | uv run pytest | 675 passed, 1 skipped, covers AC-10 | Linux, uv 0.13.1, Python 3.13.5 | reviewer
@@ -96,6 +96,7 @@ Findings:
 - Unverified: the terminal questions and the starter on macOS and Windows; only CI's automated tests cover them there.
 - `test_starter_commands_work` runs the real uv and downloads packages when uv's cache is empty.
 - Known limitation: inside a uv workspace whose members match the new directory, `uv lock` writes the workspace's `uv.lock`, so `newproj new` stops without committing.
+- Question for the user, not blocking: commands are recognized by their labels (`- Run: ...`), so `- Run the app: ...` stays listed (E-028, item 5).
 
 ## Relevant decisions
 
