@@ -690,7 +690,7 @@ def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: 
     ("## Project\n\n### Purpose\n\nCounts words.\n", True),
     ("## Project\n\nName: `demo`\n\n## Commands\n\n- Test: `make test`\n", False),
     ("## Project\n\n\U0001f680\n", True),
-    ("```\n## Project\n\nCounts words.\n```\n", False),
+    ("## Project\n\n  Name: `demo`\n\n## Commands\n", False),
     ("Counts words.\n\n## Commands\n", False),
     ("## Project Overview\n\nCounts words.\n", False),
     ("  ## Project ##\n\nName: `demo`\n\n  ## Commands\n\nUse make.\n", False),
@@ -724,32 +724,25 @@ def test_description_in_readme(title: str, text: str, described: bool, newline: 
     assert facts.DESCRIPTION.missing("README.md", f"{title}\n\n{text}".replace("\n", newline)) != described
 
 
-@pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_placeholders_in_code_blocks_are_examples(newline: str) -> None:
-    text = "```md\nTODO: call Alex\n```\nTODO: one\n~~~~\n~~~\nTODO\n~~~~\n- Run: TODO\n```\nTODO: unclosed\n"
-    assert list(facts.placeholders(text.replace("\n", newline))) == [(4, "TODO: one"), (9, "- Run: TODO")]
-
-
-@pytest.mark.parametrize("line", ["**TODO:** describe the project.", "- **Run:** TODO: add the command.",
-                                  "- __Run__: *TODO*", "* TODO: x"])
-def test_emphasis_does_not_hide_a_placeholder(line: str) -> None:
+@pytest.mark.parametrize("line", [
+    "**TODO:** describe the project.", "- **Run:** TODO: add the command.", "- __Run__: *TODO*", "* TODO: x",
+    "> - Test: TODO", "> TODO: x", "- [ ] TODO: x", "## TODO", "<!-- TODO: x -->", "<!-- TODO -->", "# TODO(ann): x",
+    "// TODO: x", "2. TODO", "TODO.",
+])
+def test_markup_does_not_hide_a_placeholder(line: str) -> None:
     assert list(facts.placeholders(f"{line}\n")) == [(1, line)]
 
 
-@pytest.mark.parametrize("text, lines", [
-    ("```\n```~\nTODO: sample\n```\nTODO: one\n", [5]),
-    ("````\n```\nTODO: sample\n````\nTODO: one\n", [5]),
-    ("```\n~~~\nTODO: sample\n```\nTODO: one\n", [5]),
-    ("```\n``` python\nTODO: sample\n`````\nTODO: one\n", [5]),
-    ("~~~ a`b\nTODO: sample\n~~~\nTODO: one\n", [4]),
-    ("```make```\nTODO: one\n", [2]),
-    ("    ```\n\nTODO: one\n", [3]),
-    ("1. Step\n\n    ```\n    TODO: sample\n    ```\nTODO: one\n", [6]),
-    ("- ```\n  TODO: sample\n  ```\nTODO: one\n", [4]),
-    ("- ```\n  TODO: sample\nTODO: one\n", [3]),
-])
-def test_only_a_matching_fence_ends_a_code_block(text: str, lines: list[int]) -> None:
-    assert [number for number, _ in facts.placeholders(text)] == lines
+@pytest.mark.parametrize("line", ["A TODO list app.", "- Finds `TODO` comments", "`TODO:` marks a gap", "- TODOS: x",
+                                  "- TODO_FILE: x", "Keep it as a TODO"])
+def test_a_mention_is_not_a_placeholder(line: str) -> None:
+    assert list(facts.placeholders(f"{line}\n")) == []
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_placeholders_in_code_examples_are_reported(newline: str) -> None:
+    text = "```md\nTODO: call Alex\n```\n\n    ```\n\nTODO: one\n\n    ```\n"
+    assert list(facts.placeholders(text.replace("\n", newline))) == [(2, "TODO: call Alex"), (7, "TODO: one")]
 
 
 @pytest.mark.parametrize("key, name, label", [("description", "README.md", "description"),

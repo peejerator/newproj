@@ -492,6 +492,28 @@ def test_input_that_ends_lists_the_missing_options(env: Env, monkeypatch: pytest
     assert not (env.work / "demo").exists()
 
 
+@pytest.mark.parametrize("answer", ["---", "***", "= =", "```", "~~~ sh", "# Title", "##", "<!-- none", "<div>", "[a]: b"])
+def test_description_without_visible_text_is_refused(answer: str, env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    assert new_bare(env, *python_options(description="x"), f"--description={answer}") == 1
+    assert "--description: " in capfd.readouterr().err
+    assert not (env.work / "demo").exists()
+
+
+@pytest.mark.parametrize("answer", ["`demo` counts words.", "**Fast** word counts", "\U0001f680", "#1 word counter",
+                                    "[Words](https://x) counter", "<5 ms word counts", "- counts words"])
+def test_accepted_descriptions_are_recognized(answer: str) -> None:
+    assert facts.parse_text(facts.DESCRIPTION, answer) == answer
+    assert not facts.DESCRIPTION.missing("README.md", f"# demo\n\n{answer}\n")
+    assert not facts.DESCRIPTION.missing("AGENTS.md", f"# demo\n\n## Project\n\nName: `demo`\n\n{answer}\n")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell")
+@pytest.mark.parametrize("name", ["plain", "a b", "a&b", "a;b", "a$HOME", "a'b", 'a"b', "a`b", "a(b)", "a\\b", "a*b", "a!b"])
+def test_printed_paths_survive_the_shell(name: str) -> None:
+    line = new.command_line(["printf", "%s", f"/tmp/{name}"])
+    assert subprocess.run(["sh", "-c", line], capture_output=True, text=True).stdout == f"/tmp/{name}"
+
+
 def test_uv_workspace_exclude_crosses_directories(tmp_path: Path) -> None:
     text = "[tool.uv.workspace]\nmembers = ['*/demo']\nexclude = ['b*']\n"
     (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")

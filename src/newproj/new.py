@@ -7,6 +7,7 @@ import glob
 import keyword
 import os
 import re
+import shlex
 import sys
 import tomllib
 from fnmatch import fnmatchcase
@@ -46,13 +47,21 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--template-path", type=Path, help=argparse.SUPPRESS)
 
 
+def quoted(text: str) -> str:
+    """The text as one argument of a command to paste into a shell."""
+    if re.fullmatch(r"[\w@%+=:,./~-]+" if os.name != "nt" else r"[\w@+=:./\\~-]+", text):
+        return text
+    if os.name != "nt" and re.search(r'["$`\\!]', text):
+        return shlex.quote(text)
+    return f'"{text}"'
+
+
 def shown(path: Path) -> str:
-    text = str(path)
-    return f'"{text}"' if " " in text else text
+    return quoted(str(path))
 
 
 def command_line(args: list[str]) -> str:
-    return " ".join(f'"{a}"' if " " in a else a for a in args)
+    return " ".join(quoted(arg) for arg in args)
 
 
 def preflight(args: argparse.Namespace, target: Path) -> tuple[list[str], str]:

@@ -24,22 +24,27 @@ LANGUAGES = {"python": "Python", "js-ts": "JavaScript/TypeScript", "c-cpp": "C/C
 LICENSES = {"none": "None", "MIT": "MIT", "Apache-2.0": "Apache-2.0"}
 
 BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
-# `TODO` alone, or followed by a colon or a parenthesis, at the start of a line, a list item, or a labeled value.
-# Text that only mentions the word, such as "A TODO list app", is not a placeholder.
-PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
+# `TODO` alone, or followed by a colon or a parenthesis, at the start of a line or of a labeled value, after any
+# markup. Code examples count too (E-028, item 5). Text that only mentions the word, such as "A TODO list app" or
+# `TODO` in backticks, is not a placeholder.
+PLACEHOLDER = re.compile(r"(?:[^\w`]|\d)*(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?TODO(?:\s*[:(]|[^\w`]*$)")
 EMPHASIS = re.compile(r"(?<=\S)[*_]+|[*_]+(?=\S)")
-# Opens a code block, possibly in a list item, or closes one.
-FENCE = re.compile(r"((?:[ \t]*(?:[-*+]|\d+[.)])[ \t]+)*[ \t]*)(`{3,}|~{3,})(.*)")
 # Where a description belongs (E-028, item 5). An underlined title or heading counts like one with `#`.
-UNDERLINED = r"^ {0,3}(?![#\s]|`{3}|~{3}|(?:[>*+-]|\d+[.)])\s).*[^\s=*_-].*\n {0,3}-+[ \t]*$"
+UNDERLINED = r"^ {0,3}(?![#\s]|(?:[>*+-]|\d+[.)])\s).*[^\s=*_-].*\n {0,3}-+[ \t]*$"
 PROJECT_HEADING = re.compile(r"^ {0,3}(?:##[ \t]+Project(?:[ \t]+#+)?|Project[ \t]*\n {0,3}-+)[ \t]*$", re.MULTILINE)
 SECTION = re.compile(rf"^ {{0,3}}##?(?:[ \t]|$)|{UNDERLINED}", re.MULTILINE)
 README_TITLE = re.compile(r"^ {0,3}#(?:[ \t].*)?$|^ {0,3}\S.*\n {0,3}=+[ \t]*$|<h1\b(?s:.*?)</h1>", re.MULTILINE)
 README_SECTION = re.compile(rf"^ {{0,3}}##(?:[ \t]|$)|{UNDERLINED}|<h2\b", re.MULTILINE)
 FRONT_MATTER = re.compile(r"\A---\n.*?^---$", re.MULTILINE | re.DOTALL)
 # The template's own lines there.
-NAME_LINE = re.compile(r"^Name:.*$", re.MULTILINE)
+NAME_LINE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?Name:.*$", re.MULTILINE)
 AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
+
+
+TEXT = re.compile(r"[^\s=*_-]")  # not only blanks or a Markdown rule such as `---`
+# A description that starts like this would not show, or would change how the rest of the file reads: a heading, a
+# code block, HTML, or a link definition.
+BLOCK_SYNTAX = re.compile(r"#{1,6}(?:\s|$)|`{3}|~{3}|<[a-zA-Z/!?]|\[[^\]]+\]:")
 
 
 @dataclass(frozen=True)
@@ -58,7 +63,7 @@ class Fact:
     choices: tuple[tuple[str, str], ...] = ()
 
     def missing(self, name: str, text: str) -> bool:
-        text = "\n".join(plain_lines(text))
+        text = plain(text)
         if self.applies and re.search(self.applies, text) is None:
             return False
         if self.filled:
@@ -110,48 +115,20 @@ LANGUAGES_OPTION = "--language"
 # Finding facts in the files
 
 
-def width(indent: str) -> int:
-    return len(indent.expandtabs(4))
-
-
-def closes(line: str, indent: int, fence: str) -> bool:
-    marker = FENCE.fullmatch(line)
-    return (marker is not None and not marker[1].strip() and abs(width(marker[1]) - indent) < 4
-            and marker[2].startswith(fence) and not marker[3].strip())
-
-
-def plain_lines(text: str) -> list[str]:
-    """The lines without emphasis (`**Test:**`), and with those inside fenced code blocks emptied, so that examples
-    are not read as the file's own headings, placeholders, or facts."""
-    lines = text.removeprefix("\ufeff").splitlines()
-    start = 0
-    while start < len(lines):
-        marker = FENCE.fullmatch(lines[start])
-        start += 1
-        if marker is None or (marker[2][0] == "`" and "`" in marker[3]):  # the latter is inline code
-            continue
-        indent = width(marker[1])
-        in_item = marker[1].strip()  # then a line outside the list item ends the block too
-        end = next((i for i, line in enumerate(lines[start:], start) if closes(line, indent, marker[2])
-                    or (in_item and line.strip() and width(line[:-len(line.lstrip())]) < indent)), None)
-        if end is None:
-            if indent > 3 and not in_item:  # an indented example of a fence, not a code block that was left open
-                continue
-            end = len(lines)
-        lines[start:end] = [""] * (end - start)
-        start = end + 1 if end < len(lines) and closes(lines[end], indent, marker[2]) else end
-    return [EMPHASIS.sub("", line) for line in lines]
+def plain(text: str) -> str:
+    """The text without emphasis, such as in `**Test:**`, line by line."""
+    return "\n".join(EMPHASIS.sub("", line) for line in text.removeprefix("\ufeff").splitlines())
 
 
 def placeholders(text: str) -> Iterator[tuple[int, str]]:
     """Line number and text of every TODO placeholder, including those of earlier template versions."""
-    for number, (line, plain) in enumerate(zip(text.splitlines(), plain_lines(text)), 1):
-        if PLACEHOLDER.match(plain):
+    for number, (line, bare) in enumerate(zip(text.splitlines(), plain(text).split("\n")), 1):
+        if PLACEHOLDER.match(bare):
             yield number, line.strip()
 
 
 def has_description(name: str, text: str) -> bool:
-    """Whether the file, given as its plain lines, has any text of its own where the description belongs: under '## Project' in AGENTS.md,
+    """Whether the file, given as `plain` text, has any text of its own where the description belongs: under '## Project' in AGENTS.md,
     and between the title and the first '##' heading in README.md. It does not judge what the text says; only
     blank lines and Markdown rules (`---`) are not text."""
     if name == "AGENTS.md":
@@ -162,7 +139,7 @@ def has_description(name: str, text: str) -> bool:
         text = README_SECTION.split(FRONT_MATTER.sub("", text), maxsplit=1)[0]
         title = README_TITLE.search(text)
         text = text[title.end() if title else 0:].replace(AGENTS_LINK, "")
-    return re.search(r"[^\s=*_-]", text) is not None
+    return TEXT.search(text) is not None
 
 
 # Reading answers
@@ -182,6 +159,10 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
         return word
     if fact is COMMITS and word in ("user", "me", "agent"):
         return "user" if word == "me" else word
+    if not TEXT.search(answer):
+        raise ValueError("this has no text")
+    if fact is DESCRIPTION and BLOCK_SYNTAX.match(answer):
+        raise ValueError("start with plain text, not with a heading, a code block, HTML, or a link definition")
     if PLACEHOLDER.match(EMPHASIS.sub("", answer)):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
     return answer
