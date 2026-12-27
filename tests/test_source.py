@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import Env, git, newproj
+from conftest import Env, git, newproj, options
 from newproj import source
 
 
@@ -47,28 +47,28 @@ def fake_copier(monkeypatch: pytest.MonkeyPatch, failures: list[Exception]) -> l
 def test_retries_once_after_a_git_failure(env: Env, monkeypatch: pytest.MonkeyPatch,
                                           capfd: pytest.CaptureFixture[str]) -> None:
     calls = fake_copier(monkeypatch, [GitError("/usr/bin/git", "clone", "--no-checkout")])
-    source.render("demo", env.work / "demo", env.template, quiet=True)
+    source.render({"project_name": "demo"}, env.work / "demo", env.template, quiet=True)
     assert calls == ["wait", "copy", "wait", "copy"]
     assert "retrying once" in capfd.readouterr().err
 
 
 def test_windows_git_failure_is_retried(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_copier(monkeypatch, [GitError("C:\\Program Files\\Git\\cmd\\GIT.EXE", "clone")])
-    source.render("demo", env.work / "demo", env.template, quiet=True)
+    source.render({"project_name": "demo"}, env.work / "demo", env.template, quiet=True)
     assert calls.count("copy") == 2
 
 
 def test_second_git_failure_is_raised(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_copier(monkeypatch, [GitError("git", "clone"), GitError("git", "checkout")])
     with pytest.raises(GitError):
-        source.render("demo", env.work / "demo", env.template, quiet=True)
+        source.render({"project_name": "demo"}, env.work / "demo", env.template, quiet=True)
     assert calls.count("copy") == 2
 
 
 def test_other_failures_are_not_retried(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_copier(monkeypatch, [ValueError("bad answer")])
     with pytest.raises(ValueError):
-        source.render("demo", env.work / "demo", env.template, quiet=True)
+        source.render({"project_name": "demo"}, env.work / "demo", env.template, quiet=True)
     assert calls == ["wait", "copy"]
 
 
@@ -117,7 +117,7 @@ def test_new_waits_for_a_repack_in_progress(env: Env) -> None:
     thread = threading.Thread(target=maintenance)
     thread.start()
     try:
-        assert newproj("new", "demo", "--no-remote", "--template-path", str(repo)) == 0
+        assert newproj("new", "demo", "--no-remote", *options(), "--template-path", str(repo)) == 0
     finally:
         thread.join()
     assert not any(p.exists() for p in loose)

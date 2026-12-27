@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 import argparse
+import keyword
 import re
 import sys
 from importlib.metadata import version
 from pathlib import Path
 
-from newproj import source
+from newproj import facts, source
 from newproj.tools import git_config, run, which
 
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 HOOKS_PATH = ".githooks"
 SET_HEAD = ["git", "remote", "set-head", "origin", "--auto"]
+LOCK = ["uv", "lock"]
+# The starter's development tools and everything they depend on: a project with one of these names could not
+# be locked. `uv run python` would run the project instead of Python.
+STARTER_PACKAGES = {"colorama", "iniconfig", "packaging", "pluggy", "pygments", "pytest", "ruff", "python"}
+# Import names that something else already uses: pytest ships py.py, and the starter has tests/test_main.py.
+TAKEN_MODULES = {"py", "test_main", "tests"}
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -21,6 +28,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--public", action="store_true", help="create the GitHub repository as public (default: private)")
     parser.add_argument("--no-remote", action="store_true", help="skip GitHub repository creation")
     parser.add_argument("--owner", help="GitHub user or organization (default: the authenticated gh user)")
+    facts.add_arguments(parser)
     # Development and tests only (ERRATA E-002): render a local directory instead of the tagged template.
     parser.add_argument("--template-path", type=Path, help=argparse.SUPPRESS)
 
@@ -64,6 +72,28 @@ def preflight(args: argparse.Namespace, target: Path) -> tuple[list[str], str]:
     return problems, owner
 
 
+def package_name(name: str) -> str:
+    """The import name of the starter's package: the project name, changed where Python could not import it."""
+    package = name.replace("-", "_")
+    if package[0].isdigit():
+        return f"app_{package}"
+    if keyword.iskeyword(package) or package in sys.stdlib_module_names or package in TAKEN_MODULES:
+        return f"{package}_app"
+    return package
+
+
+def starter_problems(name: str, languages: list[str]) -> list[str]:
+    """Problems that stop the Python starter (ERRATA E-028) before anything is written."""
+    if facts.STARTER_LANGUAGE not in languages:
+        return []
+    problems = []
+    if which("uv") is None:
+        problems.append("uv is not installed or not on PATH; the Python starter needs it (spec section 21)")
+    if name in STARTER_PACKAGES:
+        problems.append(f"the Python starter uses a package named {name}; choose another project name")
+    return problems
+
+
 def generated_files(target: Path) -> list[str]:
     """Every file Copier wrote; the target was absent or empty before rendering."""
     return sorted(p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file())
@@ -75,8 +105,41 @@ def git_or_fail(target: Path, *args: str, capture: bool = True) -> None:
         raise RuntimeError(f"git {' '.join(args)} failed: {result.err or f'exit code {result.code}'}")
 
 
+def lock(target: Path) -> bool:
+    """Create uv.lock, showing uv's own output."""
+    print("Creating uv.lock...", flush=True)
+    try:
+        ok = run(*LOCK, cwd=target, capture=False, timeout=None).ok
+    except KeyboardInterrupt:
+        return False
+    return ok and (target / "uv.lock").is_file()
+
+
+def commit_message() -> str:
+    return f"Initialize from project-template v{version('newproj')}"
+
+
+def create_repository(args: argparse.Namespace, owner: str) -> list[str]:
+    return ["gh", "repo", "create", f"{owner}/{args.name}", "--public" if args.public else "--private",
+            "--source", ".", "--remote", "origin", "--push"]
+
+
+def print_unlocked(args: argparse.Namespace, owner: str, target: Path) -> None:
+    """How to finish by hand when uv.lock could not be created."""
+    steps = [LOCK, ["git", "init", "-b", "main"], ["git", "config", "core.hooksPath", HOOKS_PATH],
+             ["git", "add", "-A"], ["git", "commit", "-m", commit_message()]]
+    if not args.no_remote:
+        steps += [create_repository(args, owner), SET_HEAD]
+    print(f"newproj new: uv lock did not create uv.lock, so nothing was committed. "
+          f"The project files are in {shown(target)}.", file=sys.stderr)
+    print("Once the cause is fixed, finish with:", file=sys.stderr)
+    print(f"  cd {shown(target)}", file=sys.stderr)
+    for step in steps:
+        print(f"  {command_line(step)}", file=sys.stderr)
+
+
 def commit(target: Path, files: list[str]) -> str:
-    message = f"Initialize from project-template v{version('newproj')}"
+    message = commit_message()
     git_or_fail(target, "init", "--quiet", "-b", "main")
     git_or_fail(target, "config", "core.hooksPath", HOOKS_PATH)
     for start in range(0, len(files), 100):
@@ -88,8 +151,7 @@ def commit(target: Path, files: list[str]) -> str:
 def publish(args: argparse.Namespace, owner: str, target: Path) -> int:
     """Create the GitHub repository, push, and set origin/HEAD. Prints recovery commands on failure."""
     repo = f"{owner}/{args.name}"
-    create = ["gh", "repo", "create", repo, "--public" if args.public else "--private",
-              "--source", ".", "--remote", "origin", "--push"]
+    create = create_repository(args, owner)
     print(f"Creating the GitHub repository {repo}...")
     result = run(*create, cwd=target, capture=False, timeout=None)
     if result.ok:
@@ -120,16 +182,44 @@ def publish(args: argparse.Namespace, owner: str, target: Path) -> int:
     return 1
 
 
+def fail(problems: list[str]) -> int:
+    print("newproj new: preflight failed; nothing was written:", file=sys.stderr)
+    for problem in problems:
+        print(f"  - {problem}", file=sys.stderr)
+    return 1
+
+
 def main(args: argparse.Namespace) -> int:
     target = Path.cwd() / args.name
     problems, owner = preflight(args, target)
+    answers, invalid = facts.from_options(args)
+    problems += invalid
+    if "languages" in answers:
+        problems += starter_problems(args.name, answers["languages"])
+    if not facts.interactive():
+        missing = facts.missing_options(args)
+        if missing:
+            problems.append("stdin is not a terminal, so these options are required "
+                            "(text options also take skip or todo):"
+                            + "".join(f"\n      {option}" for option in missing))
     if problems:
-        print("newproj new: preflight failed:", file=sys.stderr)
-        for problem in problems:
-            print(f"  - {problem}", file=sys.stderr)
-        return 1
+        return fail(problems)
     try:
-        source.render(args.name, target, args.template_path)
+        if "languages" not in answers:
+            answers["languages"] = facts.ask_languages()
+            problems = starter_problems(args.name, answers["languages"])
+            if problems:
+                return fail(problems)
+        starter = facts.STARTER_LANGUAGE in answers["languages"]
+        facts.ask(answers, facts.asked(answers["languages"]))
+    except (KeyboardInterrupt, EOFError):
+        print("\nnewproj new: cancelled; nothing was written", file=sys.stderr)
+        return 130
+    data = {"project_name": args.name, "starter": starter, **answers}
+    if starter:
+        data["package"] = package_name(args.name)
+    try:
+        source.render(data, target, args.template_path)
     except source.SourceError as error:
         print(f"newproj new: {error}", file=sys.stderr)
         return 1
@@ -139,6 +229,16 @@ def main(args: argparse.Namespace) -> int:
     except Exception as error:  # Copier removes a destination it created when rendering fails.
         print(f"newproj new: copier copy failed: {error}", file=sys.stderr)
         return 1
+    code = finish(args, owner, target, starter)
+    print(facts.summary(answers), flush=True)
+    return code
+
+
+def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool) -> int:
+    """Lock, commit, and publish the rendered project."""
+    if starter and not lock(target):
+        print_unlocked(args, owner, target)
+        return 1
     files = generated_files(target)
     try:
         message = commit(target, files)
@@ -146,7 +246,5 @@ def main(args: argparse.Namespace) -> int:
         print(f"newproj new: {error}", file=sys.stderr)
         print(f"The rendered files are in {shown(target)}.", file=sys.stderr)
         return 1
-    print(f"Created {shown(target)} and committed {len(files)} files: {message}")
-    if args.no_remote:
-        return 0
-    return publish(args, owner, target)
+    print(f"Created {shown(target)} and committed {len(files)} files: {message}", flush=True)
+    return 0 if args.no_remote else publish(args, owner, target)

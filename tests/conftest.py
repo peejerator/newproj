@@ -1,7 +1,8 @@
 """Fixtures for running `newproj new` and `newproj doctor` in process, isolated from the machine.
 
-Each test gets its own Git configuration, home and cache directories, and a fake `gh`
-first on PATH. Sockets are blocked, so nothing reaches the network.
+Each test gets its own Git configuration, home and cache directories, and a fake `gh` and
+`uv` first on PATH. Sockets are blocked, so nothing reaches the network, except in
+`test_starter_commands_work`, which runs the real uv.
 """
 
 from __future__ import annotations
@@ -20,6 +21,11 @@ from newproj import cli, source
 
 ROOT = Path(__file__).resolve().parent.parent
 FAKE_GH = Path(__file__).resolve().parent / "fake_gh.py"
+FAKE_UV = Path(__file__).resolve().parent / "fake_uv.py"
+# Answers to every question of `newproj new`, for a project without a starter.
+FACTS = {"--language": "other", "--license": "none", "--description": "A demo project.", "--build": "none",
+         "--test": "make test", "--run": "make run", "--lint": "make lint", "--commits": "user",
+         "--formal-areas": "none"}
 
 
 @dataclass
@@ -51,13 +57,23 @@ def write_gitconfig(path: Path, identity: bool = True) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def install_fake_gh(bin_dir: Path) -> None:
+def options(**changes: str | None) -> list[str]:
+    """FACTS as command-line options, changed by option name (`formal_areas="skip"`); None leaves one out."""
+    answers = FACTS | {f"--{name.replace('_', '-')}": value for name, value in changes.items()}
+    return [part for option, value in answers.items() if value is not None for part in (option, value)]
+
+
+def python_options(**changes: str | None) -> list[str]:
+    return options(**{"language": "python", "build": None, "test": None, "run": None, "lint": None} | changes)
+
+
+def install_fake(bin_dir: Path, tool: str, program: Path) -> None:
     bin_dir.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
-        (bin_dir / "gh.cmd").write_text(f'@"{sys.executable}" "{FAKE_GH}" %*\r\n', encoding="utf-8")
+        (bin_dir / f"{tool}.cmd").write_text(f'@"{sys.executable}" "{program}" %*\r\n', encoding="utf-8")
     else:
-        script = bin_dir / "gh"
-        script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_GH}" "$@"\n', encoding="utf-8")
+        script = bin_dir / tool
+        script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{program}" "$@"\n', encoding="utf-8")
         script.chmod(0o755)
 
 
@@ -75,7 +91,8 @@ def isolate(monkeypatch: pytest.MonkeyPatch, tmp: Path) -> Env:
     for path in (home, env.remotes, env.work):
         path.mkdir(parents=True, exist_ok=True)
     write_gitconfig(env.gitconfig)
-    install_fake_gh(env.bin)
+    install_fake(env.bin, "gh", FAKE_GH)
+    install_fake(env.bin, "uv", FAKE_UV)
     copy_template(env.template)
     for key in [k for k in os.environ if k.startswith("GIT_") or k.startswith("GH_")]:
         monkeypatch.delenv(key)
@@ -121,7 +138,7 @@ def base_project(tmp_path_factory: pytest.TempPathFactory) -> Path:
     tmp = tmp_path_factory.mktemp("base")
     with pytest.MonkeyPatch.context() as monkeypatch:
         env = isolate(monkeypatch, tmp)
-        assert newproj("new", "demo", "--no-remote", "--template-path", str(env.template)) == 0
+        assert newproj("new", "demo", "--no-remote", *options(), "--template-path", str(env.template)) == 0
     return env.work / "demo"
 
 

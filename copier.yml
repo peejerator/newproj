@@ -1,6 +1,10 @@
 # Copier configuration for newproj-generated projects. See docs/spec.md, section 19.
 # Questions are rendering inputs only (spec D17). Orchestration choices such as
 # remote creation, visibility, and GitHub owner are newproj flags, never questions.
+#
+# newproj asks the questions itself and passes every answer (ERRATA E-028). For a text
+# answer, `skip` leaves the item out and `todo` writes a TODO placeholder. The answers
+# file records both, so `newproj doctor` can report skipped items.
 
 _min_copier_version: "9.18.2"
 _subdirectory: template
@@ -19,6 +23,9 @@ _skip_if_exists:
   - LICENSE
   - .env.example
   - docs/DECISIONS.md
+  - /pyproject.toml
+  - /src
+  - /tests
 
 # Conditional exclusion keeps updates from overwriting, or recreating, any
 # project-owned file (spec section 19.2). Verified on Copier 9.18.2 (ERRATA E-001).
@@ -43,6 +50,10 @@ _exclude:
   - "{% if _copier_operation == 'update' %}LICENSE{% endif %}"
   - "{% if _copier_operation == 'update' %}.env.example{% endif %}"
   - "{% if _copier_operation == 'update' %}docs/DECISIONS.md{% endif %}"
+  # The Python starter (ERRATA E-028): rendered only by `newproj new`, never on update.
+  - "{% if _copier_operation == 'update' or not starter %}/pyproject.toml{% endif %}"
+  - "{% if _copier_operation == 'update' or not starter %}/src{% endif %}"
+  - "{% if _copier_operation == 'update' or not starter %}/tests{% endif %}"
 
 project_name:
   type: str
@@ -56,7 +67,7 @@ project_name:
 description:
   type: str
   help: One-line description
-  default: ""
+  default: skip
 
 languages:
   type: str
@@ -89,3 +100,48 @@ copyright_holder:
     {% if not copyright_holder.strip() %}
     The copyright holder must not be empty.
     {% endif %}
+
+starter:
+  type: bool
+  help: Add the Python starter (set by newproj new when Python is chosen)
+  default: false
+
+package:
+  type: str
+  help: Import name of the starter's package
+  default: "{{ project_name | replace('-', '_') }}"
+  when: "{{ starter }}"
+
+build_command:
+  type: str
+  help: Build command, or none
+  default: skip
+  when: "{{ not starter }}"
+
+test_command:
+  type: str
+  help: Test command, or none
+  default: skip
+  when: "{{ not starter }}"
+
+run_command:
+  type: str
+  help: Run command, or none
+  default: skip
+  when: "{{ not starter }}"
+
+lint_command:
+  type: str
+  help: Lint and format command, or none
+  default: skip
+  when: "{{ not starter }}"
+
+commits:
+  type: str
+  help: Who makes commits (user, agent, or a rule in your own words)
+  default: skip
+
+formal_areas:
+  type: str
+  help: Areas that always need extra care (formal tier), or none
+  default: skip

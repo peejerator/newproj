@@ -345,3 +345,20 @@ Resolution:
 5. `newproj new` is unchanged; it always creates `origin`. Verification is by automated unit, integration, and content tests, the full suite, and CI, with no new behavioral fixture.
 
 This entry supersedes only E-025 resolution item 2's "Remote-backed target resolution remains unchanged". All other parts of E-025 remain in force.
+
+## E-028: No silent blanks after `newproj new`, and a Python starter
+
+Date: 2026-12-27
+Sections: 2.2, 8, 9.3, 9.4, 9.5, 19.1, 19.2, 20.1, 20.2, 20.7
+
+Observed failure: `newproj new` wrote `TODO` lines for the commands, the conventions, and the formal-tier areas, accepted an empty description, and left the Environment section as an instruction to fill it in later. `newproj doctor` reported none of it: `pokemon-content` still had a placeholder after bootstrap and five accepted tasks. The user approved the following on 2026-12-26 (active `TASK.md`).
+
+Resolution:
+
+1. Section 2.2: a Python starter is in scope for `newproj new`. When Python is among the chosen languages, the project gets `pyproject.toml`, a `src/` package whose command prints the project name and version, one test in `tests/`, and `uv.lock`, using uv, pytest, and ruff. Its commands are listed in `AGENTS.md` and work immediately. Every other language-specific bootstrapping stays out of scope.
+2. Section 9.3: `newproj new` generates a placeholder only for an item the user marks `todo`. Without the starter it asks for the build, test, run, and lint commands, and `none` is a valid answer. Section 9.4 is generated with only the `NOT RUN` rule and, for the starter, the toolchain. Section 9.5's conventions come from the starter and are not asked.
+3. Section 19.1: `newproj` asks the questions itself and passes every answer to Copier, which never prompts. The added questions are `build_command`, `test_command`, `run_command`, `lint_command`, `commits` (who makes commits), and `formal_areas` (areas that always need extra care; `none` adds no line). `description` no longer defaults to empty. `starter` and `package` are set by `newproj`, never asked. A text answer of `skip` leaves the item out, `todo` writes a `TODO` that names what is missing, and both are recorded in `.copier-answers.yml`. Languages and license must be chosen (`other` and `none` are choices).
+4. Section 20.1: in a terminal, `newproj new` asks for every fact not given as an option and asks again after an empty or invalid answer. Without a terminal, every answer must be an option (`--language`, `--license`, `--copyright-holder`, `--description`, `--build`, `--test`, `--run`, `--lint`, `--commits`, `--formal-areas`); if any are missing it lists all of them, exits nonzero, and writes nothing. With the starter, it stops before writing if uv is missing, or if the project has the name of a package the starter uses, and it runs `uv lock` before the initial commit; if that fails, it does not commit and prints the commands that finish the project. The last lines it prints list the TODO items and the skipped items with their files, or say that nothing is left to fill in.
+5. Section 20.7: doctor also reports a WARN for each `TODO` placeholder in `AGENTS.md`, `README.md`, or `LICENSE`, with its line number and including the placeholders of earlier template versions, and an INFO for each skipped item the file still lacks. Neither fails.
+6. Section 20.2: `newproj adopt` never adds the starter and never writes a placeholder. In a terminal it asks for the languages, the description, and the license, as before. Its report names each project fact that `AGENTS.md`, `README.md`, and `LICENSE` still lack.
+7. Sections 8 and 19.2: `pyproject.toml`, `src/`, and `tests/` of the starter are project-owned after generation. They are in `_skip_if_exists` and are never rendered on update. `uv.lock` is not a template file.

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from newproj import doctor, source, state
+from newproj import doctor, facts, source, state
 from newproj.new import HOOKS_PATH, NAME, command_line, shown
 from newproj.tools import run, which
 
@@ -325,7 +325,32 @@ def set_head(git: state.Git) -> list[str]:
             "run it again when the remote is reachable."]
 
 
-def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks: str) -> int:
+def ask_answers() -> dict[str, object]:
+    """The template answers adopt asks for. It never adds the starter, and leaves every project fact it does
+    not have out of the files: the report names them instead of a placeholder (ERRATA E-028)."""
+    answers: dict[str, object] = {}
+    if not facts.interactive():
+        print("stdin is not a terminal: using the template's default answers.")
+        return answers
+    answers["languages"] = facts.ask_languages()
+    facts.ask(answers, [facts.DESCRIPTION, facts.LICENSE], todo=False)
+    return answers
+
+
+def unfilled(root: Path) -> list[str]:
+    """The project facts that AGENTS.md, README.md, and LICENSE still lack, one line per file."""
+    lines = []
+    for name in facts.FILES:
+        text = doctor.read_text(root / name)
+        if text is None:
+            continue
+        lines += [f"{name}: {fact.label}" for fact in facts.FACTS if name in fact.files and fact.missing(name, text)]
+        lines += [f"{name}:{number}: {line}" for number, line in facts.placeholders(text)]
+    return lines
+
+
+def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks: str,
+           to_fill: list[str]) -> int:
     width = max(len(row.path) for row in adoption.rows) + 2
     print("\nFiles:\n")
     for row in adoption.rows:
@@ -347,6 +372,8 @@ def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks
         print(f"\nAdoption completed; {reviews} {plural} review.")
     else:
         print("\nAdoption completed; nothing requires review.")
+    if to_fill:
+        print(f"\nProject facts still to fill in (not found in these files):{listed(to_fill)}")
     print("\nNext steps (newproj adopt did not stage or commit anything):")
     steps = ["Run the bootstrap skill before continuing: /bootstrap in Claude Code, $bootstrap in Codex. "
              "It reconciles AGENTS.md, CLAUDE.md, TASK.md, and HANDOFF.md with this project and works through "
@@ -387,10 +414,15 @@ def main(args: argparse.Namespace) -> int:
                      f"Commit or stash these paths first:{listed(changed)}"])
     if (root / source.ANSWERS).exists():
         return fail([f"{source.ANSWERS} already exists: this repository has already been adopted or generated"])
+    try:
+        answers = ask_answers()
+    except (KeyboardInterrupt, EOFError):
+        print("\nnewproj adopt: cancelled; nothing was written", file=sys.stderr)
+        return 2
     with tempfile.TemporaryDirectory(prefix="newproj-adopt-", ignore_cleanup_errors=True) as tmp:
         rendered = Path(tmp) / name
         try:
-            source.render(name, rendered, args.template_path, quiet=True)
+            source.render({"project_name": name, **answers}, rendered, args.template_path, quiet=True)
         except source.SourceError as error:
             print(f"newproj adopt: {error}", file=sys.stderr)
             return 2
@@ -411,4 +443,5 @@ def main(args: argparse.Namespace) -> int:
                   file=sys.stderr)
             return 2
     notes = set_head(git)
-    return report(adoption, notes, state.resolve_default_branch(git), git.out("config", "--get", "core.hooksPath"))
+    return report(adoption, notes, state.resolve_default_branch(git), git.out("config", "--get", "core.hooksPath"),
+                  unfilled(root))

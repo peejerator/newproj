@@ -11,6 +11,8 @@ import copier
 import pytest
 import yaml
 
+from newproj import facts
+
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "template"
 COPIER_YML = ROOT / "copier.yml"
@@ -60,6 +62,10 @@ LANGUAGE_SECTIONS = {
     "other": [],
 }
 
+# The Python starter (ERRATA E-028).
+STARTER_FILES = {"pyproject.toml", "src/demo_starter/__init__.py", "tests/test_main.py"}
+STARTER_OWNED = {"/pyproject.toml", "/src", "/tests"}
+
 RENDERS = {
     "defaults": {"project_name": "demo"},
     "all-mit": {
@@ -74,6 +80,19 @@ RENDERS = {
         "description": "An Apache-licensed project.",
         "languages": ["python"],
         "license": "Apache-2.0",
+        "build_command": "todo",
+        "test_command": "make test",
+        "commits": "user",
+    },
+    "starter": {
+        "project_name": "demo-starter",
+        "description": 'A "quoted" \\ project.',
+        "languages": ["python"],
+        "license": "MIT",
+        "copyright_holder": "Test Holder",
+        "starter": True,
+        "commits": "agent",
+        "formal_areas": "payments",
     },
 }
 
@@ -98,7 +117,7 @@ RULES = [
     " to commits or pull requests.",
 ]
 ENV_LINES = [".env", ".env.*", "!.env.example", "context.md"]
-UPDATE_EXCLUDE = re.compile(r"\{% if _copier_operation == 'update' %\}(.+)\{% endif %\}")
+UPDATE_EXCLUDE = re.compile(r"\{% if _copier_operation == 'update'( or not starter)? %\}(.+)\{% endif %\}")
 
 
 def render(dest: Path, data: dict[str, object]) -> Path:
@@ -148,6 +167,8 @@ def test_layout(case: tuple[dict[str, object], Path]) -> None:
     expected = set(LAYOUT)
     if data.get("license", "none") != "none":
         expected.add("LICENSE")
+    if data.get("starter"):
+        expected |= STARTER_FILES
     files = rendered_files(project)
     assert files == expected
     assert not any("delegate" in f for f in files)
@@ -209,11 +230,7 @@ def test_agents_md(case: tuple[dict[str, object], Path]) -> None:
     assert f"`{data['project_name']}`" in text
     if data.get("description"):
         assert data["description"] in lines
-    else:
-        assert "TODO: describe the project in one paragraph." in lines
     assert STABLE_INSTRUCTION in lines
-    for command in ["Build", "Test", "Run", "Lint and format"]:
-        assert any(line.startswith(f"- {command}: TODO") for line in lines), command
     for rule in RULES:
         assert rule in lines
     # E-024 (e): a formatter run in a generated project rewrote the template's state.py.
@@ -388,9 +405,10 @@ def test_project_owned_lists(projects: dict[str, Path]) -> None:
     rendered = rendered_files(projects["all-mit"])
     owned = sorted(spec_project_owned() & rendered)
     assert "AGENTS.md" in owned and ".env.example" in owned and "LICENSE" in owned
-    assert sorted(config["_skip_if_exists"]) == owned
-    conditional = [m[1] for entry in config["_exclude"] if (m := UPDATE_EXCLUDE.fullmatch(entry))]
-    assert sorted(conditional) == owned
+    owned += sorted(STARTER_OWNED)
+    assert sorted(config["_skip_if_exists"]) == sorted(owned)
+    conditional = [m[2] for entry in config["_exclude"] if (m := UPDATE_EXCLUDE.fullmatch(entry))]
+    assert sorted(conditional) == sorted(owned)
 
 
 # AC-9
@@ -406,3 +424,60 @@ def test_rendered_text_hygiene(case: tuple[dict[str, object], Path]) -> None:
         assert text.endswith("\n"), f"{name}: no final newline"
         assert "—" not in text, f"{name}: em dash"
         assert "–" not in text, f"{name}: en dash"
+
+
+# E-028: skipped and TODO items
+
+ANSWERS = {"description": "A demo.", "copyright_holder": "Ann", "build_command": "make", "test_command": "make test",
+           "run_command": "make run", "lint_command": "make lint", "commits": "user", "formal_areas": "payments"}
+COMBINATIONS = {
+    "all answered": ANSWERS,
+    "all skip": dict.fromkeys(ANSWERS, "skip"),
+    "all todo": dict.fromkeys(ANSWERS, "todo"),
+    **{f"only {key} todo": dict.fromkeys(ANSWERS, "skip") | {key: "todo"} for key in ANSWERS},
+    **{f"only {key} skip": ANSWERS | {key: "skip"} for key in ANSWERS},
+    "commands none": ANSWERS | {f"{name}_command": "none" for name in ["build", "test", "run", "lint"]},
+    "no areas": ANSWERS | {"formal_areas": "none"},
+}
+
+
+@pytest.mark.parametrize("starter", [False, True])
+@pytest.mark.parametrize("name", list(COMBINATIONS))
+def test_placeholders_match_the_answers(name: str, starter: bool, tmp_path: Path) -> None:
+    answers = COMBINATIONS[name]
+    project = render(tmp_path / "out", {"project_name": "demo", "languages": ["python" if starter else "go"],
+                                        "starter": starter, "license": "MIT", **answers})
+    known = {fact.key: fact for fact in facts.FACTS}
+    asked = {key: value for key, value in answers.items() if not (starter and key.endswith("_command"))}
+    expected = sorted(file for key, value in asked.items() if value == "todo" for file in known[key].files)
+    found = []
+    for path in sorted(p for p in project.rglob("*") if p.is_file()):
+        rel = path.relative_to(project).as_posix()
+        text = read(path)
+        if rel in set(LAYOUT) - {"AGENTS.md", "README.md"}:
+            assert not list(facts.placeholders(text)), rel
+            continue
+        found += [rel] * len(list(facts.placeholders(text)))
+        assert text.count("TODO") == len(list(facts.placeholders(text))), rel
+        assert "fill in" not in text.lower() and text.endswith("\n"), rel
+        assert rel.endswith(".py") or "\n\n\n" not in text, rel
+        for key, value in asked.items():
+            if rel in known[key].files:
+                missing = value == "skip" or (key == "formal_areas" and value == "none")
+                assert known[key].missing(rel, text) == missing, (rel, key)
+    assert sorted(found) == expected
+
+
+def test_answers_are_not_templates(tmp_path: Path) -> None:
+    text = "Uses {{ project_name }} and {% raw %} literally."
+    project = render(tmp_path / "out", {"project_name": "demo", "description": text, "test_command": "a `b` c"})
+    assert text in read(project / "AGENTS.md").splitlines()
+    assert "- Test: a `b` c" in read(project / "AGENTS.md").splitlines()
+
+
+def test_choices_match_copier_yml() -> None:
+    config = copier_config()
+    for ours, question in ((facts.LANGUAGES, "languages"), (facts.LICENSES, "license")):
+        assert {label: value for value, label in ours.items()} == \
+            {str(label): value for label, value in config[question]["choices"].items()}
+    assert {fact.key for fact in facts.FACTS} <= set(config)

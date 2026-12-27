@@ -53,7 +53,8 @@ def test_new_requires_name(tmp_path: Path) -> None:
 
 def test_new_help_hides_template_path(tmp_path: Path) -> None:
     result = run_cli("new", "--help", cwd=tmp_path)
-    for flag in ["--public", "--no-remote", "--owner"]:
+    for flag in ["--public", "--no-remote", "--owner", "--language", "--license", "--description", "--copyright-holder",
+                 "--build", "--test", "--run", "--lint", "--commits", "--formal-areas"]:
         assert flag in result.stdout
     assert "--template-path" not in result.stdout
 

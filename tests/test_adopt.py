@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from conftest import ROOT, Env, git, newproj
-from newproj import adopt, source
+from newproj import adopt, facts, source
 
 TAG = f"v{version('newproj')}"
 NEUTRAL = ROOT / "template" / ".agents" / "skills" / "handoff" / "neutral"
@@ -510,3 +510,68 @@ def test_doctor_after_committed_adoption(env: Env, capfd: pytest.CaptureFixture[
     out = capfd.readouterr().out
     assert "  FAIL" not in out
     assert " 0 FAIL" in out
+
+
+# E-028: project facts, and no starter
+
+
+def facts_listed(out: str) -> list[str]:
+    block = out.split("Project facts still to fill in", 1)[1].split("\n\n")[0]
+    return [line.strip() for line in block.splitlines()[1:]]
+
+
+AGENTS_FACTS = ["description", "build command", "test command", "run command", "lint and format command",
+                "who makes commits", "areas that always need extra care"]
+
+
+def test_missing_facts_reported_without_placeholders(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    repo = make_repo(env, {"README.md": "# App\n", "setup.cfg": "[metadata]\n"})
+    code, out, _ = run_adopt(env, repo, capfd)
+    assert code == 0
+    assert facts_listed(out) == [*(f"AGENTS.md: {name}" for name in AGENTS_FACTS), "README.md: description"]
+    for name in ["AGENTS.md", "README.md"]:
+        assert "TODO" not in (repo / name).read_text(encoding="utf-8")
+
+
+def test_facts_in_existing_files_are_not_reported(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    agents = ("# App\n\n## Project\n\nAn app.\n\n## Commands\n\n- **Build**: `make`\n- Run tests: `make test`\n"
+              "- Lint: TODO\n\n## Rules\n\n- The user makes every commit.\n")
+    repo = make_repo(env, {"README.md": "# App\n\nAn app.\n", "AGENTS.md": agents})
+    _, out, _ = run_adopt(env, repo, capfd)
+    assert facts_listed(out) == ["AGENTS.md: run command", "AGENTS.md: areas that always need extra care",
+                                 "AGENTS.md:11: - Lint: TODO"]
+    assert (repo / "AGENTS.md").read_text(encoding="utf-8") == agents
+
+
+def test_terminal_adoption_adds_no_starter(env: Env, monkeypatch: pytest.MonkeyPatch,
+                                           capfd: pytest.CaptureFixture[str]) -> None:
+    answers = iter(["python", "todo", "An app.", "MIT", "skip"])
+    monkeypatch.setattr(facts, "interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    repo = make_repo(env)
+    code, out, _ = run_adopt(env, repo, capfd)
+    assert code == 0
+    assert next(answers, None) is None
+    assert "adopt writes no TODO placeholders" in out
+    for name in ["pyproject.toml", "uv.lock", "src", "tests"]:
+        assert not (repo / name).exists()
+    assert "# Python\n" in (repo / ".gitignore").read_text(encoding="utf-8")
+    text = (repo / "AGENTS.md").read_text(encoding="utf-8")
+    assert "\nAn app.\n" in text and "uv run" not in text and "TODO" not in text
+    assert facts_listed(out) == [*(f"AGENTS.md: {name}" for name in AGENTS_FACTS[1:]), "README.md: description",
+                                 "LICENSE: copyright holder"]
+
+
+def test_cancelled_questions_write_nothing(env: Env, monkeypatch: pytest.MonkeyPatch,
+                                           capfd: pytest.CaptureFixture[str]) -> None:
+    def closed(prompt: str) -> str:
+        raise EOFError
+
+    monkeypatch.setattr(facts, "interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", closed)
+    repo = make_repo(env)
+    before = snapshot(repo)
+    code, _, err = run_adopt(env, repo, capfd)
+    assert code == 2
+    assert "nothing was written" in err
+    assert_nothing_written(repo, before)

@@ -1,0 +1,274 @@
+"""The project facts of AGENTS.md, README.md, and LICENSE: asking for them, and finding what is missing (E-028).
+
+`newproj new` asks for every fact, in a terminal or through options. The text answers `skip` and `todo` are
+recorded as they are in .copier-answers.yml: `skip` leaves the item out of the project, and `todo` makes the
+template write a TODO placeholder in its place.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import unicodedata
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+
+SKIP, TODO, NONE = "skip", "todo", "none"
+STARTER_LANGUAGE = "python"  # the only language with a starter
+FILES = ["AGENTS.md", "README.md", "LICENSE"]
+
+# The choices in copier.yml: answer, then label.
+LANGUAGES = {"python": "Python", "js-ts": "JavaScript/TypeScript", "c-cpp": "C/C++", "java": "Java", "go": "Go",
+             "rust": "Rust", "other": "Other"}
+LICENSES = {"none": "None", "MIT": "MIT", "Apache-2.0": "Apache-2.0"}
+
+BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
+# `TODO` alone, or followed by a colon or a parenthesis, at the start of a line, a list item, or a labeled value.
+# Text that only mentions the word, such as "A TODO list app", is not a placeholder.
+PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
+HEADING = re.compile(r"^#{1,6}\s")
+
+
+@dataclass(frozen=True)
+class Fact:
+    """One project fact. `filled` finds it in a file; without a pattern, `missing` looks for prose."""
+
+    key: str  # the answer in copier.yml
+    option: str
+    label: str
+    question: str
+    files: tuple[str, ...]
+    hint: str
+    filled: str = ""
+    none: str = ""  # what the answer `none` means, where it is one
+    choices: tuple[tuple[str, str], ...] = ()
+
+    def missing(self, name: str, text: str) -> bool:
+        if self.filled:
+            return re.search(self.filled, text, re.MULTILINE) is None
+        return not has_description(name, text)
+
+
+def command(name: str, label: str, filled: str) -> Fact:
+    return Fact(f"{name}_command", f"--{name}", f"{label.lower()} command", f"{label} command?", ("AGENTS.md",),
+                f"Add it under '## Commands' in AGENTS.md: - {label}: `<command>`, or none",
+                filled=rf"(?i){BULLET}[*_]*{filled}[^:\n]*:[*_]*[ \t]*\S", none="says there is none")
+
+
+DESCRIPTION = Fact("description", "--description", "description", "One-line description of the project?",
+                   ("AGENTS.md", "README.md"),
+                   "Describe the project under '## Project' in AGENTS.md and below the title of README.md.")
+LICENSE = Fact("license", "--license", "license", "License?", (), "", choices=tuple(LICENSES.items()))
+COPYRIGHT_HOLDER = Fact("copyright_holder", "--copyright-holder", "copyright holder",
+                        "Copyright holder for the MIT license?", ("LICENSE",),
+                        "Add it below the title of LICENSE: Copyright (c) <holder>", filled=r"^Copyright\b.*\S")
+COMMANDS = [
+    command("build", "Build", r"build\b"),
+    command("test", "Test", r"(?:run\s+)?(?:the\s+)?tests?\b"),
+    command("run", "Run", r"run\b(?!\s+(?:the\s+)?tests?\b)"),
+    command("lint", "Lint and format", r"(?:lint|format)"),
+]
+COMMITS = Fact("commits", "--commits", "who makes commits",
+               "Who makes commits? user: the user makes every commit; agent: the agent commits its own work; "
+               "or a rule in your own words.",
+               ("AGENTS.md",), "Add a rule to AGENTS.md, for example: - Commits: the user makes every commit.",
+               filled=rf"(?i){BULLET}(?:commits:[ \t]*\S|.*\b(?:user|agent)\b.*\bcommits?\b)")
+FORMAL_AREAS = Fact("formal_areas", "--formal-areas", "areas that always need extra care",
+                    "Which areas always need extra care (formal tier), for example payments or data migrations?",
+                    ("AGENTS.md",), "Add a rule to AGENTS.md: - Always formal tier: <areas>, or none",
+                    filled=rf"(?i){BULLET}.*\bformal\b", none="means no area does")
+
+FACTS = [DESCRIPTION, LICENSE, COPYRIGHT_HOLDER, *COMMANDS, COMMITS, FORMAL_AREAS]
+LANGUAGES_OPTION = "--language"
+
+
+# Finding facts in the files
+
+
+def placeholders(text: str) -> Iterator[tuple[int, str]]:
+    """Line number and text of every TODO placeholder, including those of earlier template versions."""
+    for number, line in enumerate(text.splitlines(), 1):
+        if PLACEHOLDER.match(line):
+            yield number, line.strip()
+
+
+def has_description(name: str, text: str) -> bool:
+    """Whether the file describes the project: prose under '## Project' in AGENTS.md, or below the title."""
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(r"(?i)##\s+project\s*$", line)]
+    start = starts[0] + 1 if name == "AGENTS.md" and starts else 0
+    for line in lines[start:]:
+        if line.startswith("## "):
+            return False
+        if line.strip() and not HEADING.match(line) and not line.startswith("Name:") and "AGENTS.md" not in line:
+            return True
+    return False
+
+
+# Reading answers
+
+
+def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
+    """The answer in its recorded form. Raises ValueError with the reason when it is not one."""
+    answer = answer.strip()
+    if not answer:
+        raise ValueError("an answer is required" + (" (or skip, or todo)" if todo else " (or skip)"))
+    if any(unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") for c in answer):
+        raise ValueError("use a single line without control characters")
+    word = answer.lower()
+    if word == TODO and not todo:
+        raise ValueError("adopt writes no TODO placeholders; use skip, and the report lists the item")
+    if word in (SKIP, TODO) or (word == NONE and fact.none):
+        return word
+    if fact is COMMITS and word in ("user", "me", "agent"):
+        return "user" if word == "me" else word
+    if PLACEHOLDER.match(answer):
+        raise ValueError("this reads as a TODO placeholder; answer todo to get one")
+    return answer
+
+
+def parse_choice(answer: str, choices: dict[str, str]) -> str:
+    for value, label in choices.items():
+        if answer.strip().lower() in (value.lower(), label.lower()):
+            return value
+    raise ValueError(f"{answer.strip()!r} is not one of: {', '.join(choices)}")
+
+
+def parse_languages(answers: Iterable[str]) -> list[str]:
+    names = [name for answer in answers for name in answer.split(",") if name.strip()]
+    if not names:
+        raise ValueError("choose at least one (other, if none of them fits)")
+    chosen = {parse_choice(name, LANGUAGES) for name in names}
+    return [language for language in LANGUAGES if language in chosen]
+
+
+# Options
+
+
+def add_arguments(parser: argparse.ArgumentParser) -> None:
+    group = parser.add_argument_group(
+        "project facts", "Asked for in a terminal when not given here; required without one. "
+                         "Text options also take skip (leave the item out) or todo (keep it as a TODO).")
+    group.add_argument(LANGUAGES_OPTION, action="append", metavar="LANGUAGE", dest="languages",
+                       help=f"{', '.join(LANGUAGES)}; repeat it, or separate several with commas")
+    for fact in FACTS:
+        text = ", ".join(value for value, _ in fact.choices) or fact.label
+        if fact.none:
+            text += f"; none {fact.none}"
+        if fact in COMMANDS:
+            text += " (not with python, which has a starter)"
+        if fact is COPYRIGHT_HOLDER:
+            text += " (only with --license MIT)"
+        if fact is COMMITS:
+            text += ": user, agent, or a rule in your own words"
+        group.add_argument(fact.option, dest=fact.key, metavar="ANSWER", help=text)
+
+
+def from_options(args: argparse.Namespace) -> tuple[dict[str, object], list[str]]:
+    """The valid answers given as options, and the problems with the others."""
+    answers: dict[str, object] = {}
+    problems = []
+    if args.languages is not None:
+        try:
+            answers["languages"] = parse_languages(args.languages)
+        except ValueError as error:
+            problems.append(f"{LANGUAGES_OPTION}: {error}")
+    for fact in FACTS:
+        given = getattr(args, fact.key)
+        if given is None:
+            continue
+        try:
+            answers[fact.key] = parse_choice(given, dict(fact.choices)) if fact.choices else parse_text(fact, given)
+        except ValueError as error:
+            problems.append(f"{fact.option}: {error}")
+    if STARTER_LANGUAGE in answers.get("languages", []):
+        problems += [f"{fact.option} does not apply with {LANGUAGES_OPTION} python: the starter sets the command"
+                     for fact in COMMANDS if getattr(args, fact.key) is not None]
+    if args.copyright_holder is not None and answers.get("license", "MIT") != "MIT":
+        problems.append(f"{COPYRIGHT_HOLDER.option} applies only with {LICENSE.option} MIT")
+    return answers, problems
+
+
+def missing_options(args: argparse.Namespace) -> list[str]:
+    """Every option still needed without a terminal, with its condition while that is open."""
+    answers, _ = from_options(args)
+    missing = [] if args.languages is not None else [LANGUAGES_OPTION]
+    for fact in FACTS:
+        if getattr(args, fact.key) is not None:
+            continue
+        note = ""
+        if fact in COMMANDS:
+            if STARTER_LANGUAGE in answers.get("languages", []):
+                continue
+            note = "" if "languages" in answers else f" (unless {LANGUAGES_OPTION} includes python)"
+        if fact is COPYRIGHT_HOLDER:
+            if answers.get("license", "MIT") != "MIT":
+                continue
+            note = "" if "license" in answers else f" (with {LICENSE.option} MIT)"
+        missing.append(fact.option + note)
+    return missing
+
+
+# Questions
+
+
+def interactive() -> bool:
+    return sys.stdin.isatty()
+
+
+def prompt() -> str:
+    try:
+        import readline  # noqa: F401  Line editing for input(); not available on Windows, which has its own.
+    except ImportError:
+        pass
+    return input("> ")
+
+
+def ask_languages() -> list[str]:
+    print(f"\nWhich languages does the project use? ({', '.join(LANGUAGES)}; separate several with commas)")
+    while True:
+        try:
+            return parse_languages([prompt()])
+        except ValueError as error:
+            print(f"  {error}")
+
+
+def ask_fact(fact: Fact, todo: bool) -> str:
+    if fact.choices:
+        note = ", ".join(value for value, _ in fact.choices)
+    else:
+        note = (f"none {fact.none}; " if fact.none else "") + "skip leaves it out"
+        note += "; todo keeps it as a TODO" if todo else ""
+    print(f"\n{fact.question} ({note})")
+    while True:
+        answer = prompt()
+        try:
+            return parse_choice(answer, dict(fact.choices)) if fact.choices else parse_text(fact, answer, todo)
+        except ValueError as error:
+            print(f"  {error}")
+
+
+def asked(languages: list[str]) -> list[Fact]:
+    """The facts `newproj new` needs besides the languages. The starter settles the commands."""
+    return [fact for fact in FACTS
+            if fact is not COPYRIGHT_HOLDER and not (fact in COMMANDS and STARTER_LANGUAGE in languages)]
+
+
+def ask(answers: dict[str, object], wanted: list[Fact], todo: bool = True) -> None:
+    """Ask for the `wanted` facts that have no answer yet, and for the holder an MIT license needs."""
+    for fact in wanted:
+        if fact.key not in answers:
+            answers[fact.key] = ask_fact(fact, todo)
+        if fact is LICENSE and answers[fact.key] == "MIT" and COPYRIGHT_HOLDER.key not in answers:
+            answers[COPYRIGHT_HOLDER.key] = ask_fact(COPYRIGHT_HOLDER, todo)
+
+
+def summary(answers: dict[str, object]) -> str:
+    """What the user marked `todo` and what they skipped, each with its files."""
+    blocks = []
+    for answer, title in ((TODO, "Marked TODO, to fill in:"), (SKIP, "Skipped, left out:")):
+        items = [f"  {fact.label} ({', '.join(fact.files)})" for fact in FACTS if answers.get(fact.key) == answer]
+        if items:
+            blocks.append("\n".join([title, *items]))
+    return "\n" + ("\n".join(blocks) or "Nothing is left to fill in.")

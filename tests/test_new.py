@@ -3,21 +3,26 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import subprocess
+import sys
+import tomllib
+from collections.abc import Iterator
 from importlib.metadata import version
 from pathlib import Path
 
 import pytest
 
-from conftest import Env, git, newproj, write_gitconfig
-from newproj import new, source
+from conftest import Env, git, newproj, options, python_options, write_gitconfig
+from newproj import facts, new, source
 
 TAG = f"v{version('newproj')}"
 MESSAGE = f"Initialize from project-template {TAG}"
 
 
 def new_local(env: Env, *args: str) -> int:
-    return newproj("new", "demo", "--template-path", str(env.template), *args)
+    return newproj("new", "demo", *options(), "--template-path", str(env.template), *args)
 
 
 def assert_committed(project: Path) -> None:
@@ -54,7 +59,7 @@ def test_new_runs_no_copier_tasks(env: Env, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(source.copier, "run_copy", spy)
     assert new_local(env, "--no-remote") == 0
     assert len(calls) == 1 and calls[0]["skip_tasks"] is True
-    assert calls[0]["data"] == {"project_name": "demo"}
+    assert calls[0]["defaults"] is True  # Copier itself never asks
 
 
 def test_new_into_empty_directory(env: Env) -> None:
@@ -131,7 +136,7 @@ def assert_preflight_fails(capfd: pytest.CaptureFixture[str], code: int, *expect
 
 
 def test_preflight_invalid_name(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
-    code = newproj("new", "Bad_Name", "--no-remote", "--template-path", str(env.template))
+    code = newproj("new", "Bad_Name", *options(), "--no-remote", "--template-path", str(env.template))
     assert_preflight_fails(capfd, code, "invalid project name")
     assert not (env.work / "Bad_Name").exists()
 
@@ -189,14 +194,14 @@ def test_preflight_owner_flag_skips_gh_api(env: Env) -> None:
 
 
 def test_preflight_template_path_without_copier_yml(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
-    code = newproj("new", "demo", "--no-remote", "--template-path", str(env.tmp))
+    code = newproj("new", "demo", *options(), "--no-remote", "--template-path", str(env.tmp))
     assert_preflight_fails(capfd, code, "has no copier.yml")
 
 
 def test_preflight_reports_every_problem(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
     write_gitconfig(env.gitconfig, identity=False)
     env.gh_mode("unauthenticated")
-    code = newproj("new", "Bad", "--template-path", str(env.template))
+    code = newproj("new", "Bad", *options(), "--template-path", str(env.template))
     assert_preflight_fails(capfd, code, "invalid project name", "user.name", "user.email", "not authenticated")
 
 
@@ -219,7 +224,7 @@ def test_template_path_renders_working_tree_of_tagged_repository(env: Env, upstr
 
 def test_template_from_cached_clone(env: Env, upstream: Path) -> None:
     git(upstream, "tag", TAG)
-    assert newproj("new", "demo", "--no-remote") == 0
+    assert newproj("new", "demo", *options(), "--no-remote") == 0
     project = env.work / "demo"
     assert_committed(project)
     answers = (project / ".copier-answers.yml").read_text(encoding="utf-8")
@@ -231,9 +236,9 @@ def test_template_from_cached_clone(env: Env, upstream: Path) -> None:
 
 def test_template_offline_with_cached_tag(env: Env, upstream: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     git(upstream, "tag", TAG)
-    assert newproj("new", "first", "--no-remote") == 0
+    assert newproj("new", "first", *options(), "--no-remote") == 0
     monkeypatch.setattr(source, "TEMPLATE_URL", str(env.tmp / "unreachable"))
-    assert newproj("new", "second", "--no-remote") == 0
+    assert newproj("new", "second", *options(), "--no-remote") == 0
     assert_committed(env.work / "second")
 
 
@@ -242,12 +247,12 @@ def test_template_fetches_missing_tag(env: Env, upstream: Path) -> None:
     source.template_clone("v0.0.1")
     assert not source.has_tag(env.tmp / "cache" / "template.git", TAG)
     git(upstream, "tag", TAG)
-    assert newproj("new", "demo", "--no-remote") == 0
+    assert newproj("new", "demo", *options(), "--no-remote") == 0
     assert source.has_tag(env.tmp / "cache" / "template.git", TAG)
 
 
 def test_template_tag_not_found(env: Env, upstream: Path, capfd: pytest.CaptureFixture[str]) -> None:
-    assert newproj("new", "demo", "--no-remote") == 1
+    assert newproj("new", "demo", *options(), "--no-remote") == 1
     err = capfd.readouterr().err
     assert f"the template tag {TAG} is not in the cached clone" in err
     assert "has no such tag" in err
@@ -257,7 +262,7 @@ def test_template_tag_not_found(env: Env, upstream: Path, capfd: pytest.CaptureF
 def test_template_unreachable(env: Env, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(source, "TEMPLATE_URL", str(env.tmp / "unreachable"))
     monkeypatch.setattr(source, "cache_dir", lambda: env.tmp / "cache")
-    assert newproj("new", "demo", "--no-remote") == 1
+    assert newproj("new", "demo", *options(), "--no-remote") == 1
     assert "could not clone the template repository" in capfd.readouterr().err
     assert not (env.work / "demo").exists()
 
@@ -271,3 +276,230 @@ def test_cache_dir(platform: str, expected: tuple[str, ...], env: Env, monkeypat
     monkeypatch.setattr(source.sys, "platform", platform)
     assert source.cache_dir().parts[-len(expected):] == expected
     assert str(source.cache_dir()).startswith(os.environ["HOME"])
+
+
+# E-028: questions in a terminal
+
+
+def in_terminal(monkeypatch: pytest.MonkeyPatch, *answers: str) -> Iterator[str]:
+    """Make `newproj` believe it runs in a terminal, where the user types `answers`."""
+    remaining = iter(answers)
+    monkeypatch.setattr(facts, "interactive", lambda: True)
+
+    def typed(prompt: str) -> str:
+        try:
+            return next(remaining)
+        except StopIteration:
+            raise EOFError from None
+
+    monkeypatch.setattr("builtins.input", typed)
+    return remaining
+
+
+def read(path: Path) -> str:
+    return path.read_bytes().decode("utf-8")
+
+
+def new_bare(env: Env, *args: str) -> int:
+    return newproj("new", "demo", "--no-remote", "--template-path", str(env.template), *args)
+
+
+def test_terminal_asks_for_every_fact(env: Env, monkeypatch: pytest.MonkeyPatch,
+                                      capfd: pytest.CaptureFixture[str]) -> None:
+    left = in_terminal(monkeypatch, "", "cobol", "Rust, go", "  ", "A demo.", "", "mit", "", "Ann", "", "none",
+                       "cargo test", "SKIP", "Todo", "", "agent", "payments")
+    assert new_bare(env) == 0
+    assert list(left) == []
+    out = capfd.readouterr().out
+    questions = [line for line in out.splitlines() if "?" in line and line.endswith(")")]
+    assert len(questions) == 10
+    for question in questions:
+        if "languages" not in question and "License?" not in question:
+            assert "skip leaves it out" in question and "todo keeps it as a TODO" in question, question
+    assert "'cobol' is not one of" in out
+    agents = read(env.work / "demo" / "AGENTS.md")
+    assert "\nA demo.\n" in agents
+    assert ("## Commands\n\n- Build: none\n- Test: `cargo test`\n- Lint and format: TODO: add the command, or none.\n"
+            "\n## Environment") in agents
+    assert "- Commits: the agent commits its own work" in agents
+    assert "- Always formal tier: payments\n" in agents
+    assert "Copyright (c) Ann\n" in read(env.work / "demo" / "LICENSE")
+    gitignore = read(env.work / "demo" / ".gitignore")
+    assert "# Rust\n" in gitignore and "# Go\n" in gitignore
+
+
+def test_terminal_does_not_ask_for_commands_with_python(env: Env, monkeypatch: pytest.MonkeyPatch,
+                                                        capfd: pytest.CaptureFixture[str]) -> None:
+    left = in_terminal(monkeypatch, "python, go", "A demo.", "none", "user", "none")
+    assert new_bare(env) == 0
+    assert list(left) == []
+    assert "command?" not in capfd.readouterr().out
+    assert (env.work / "demo" / "pyproject.toml").is_file()
+
+
+def test_terminal_asks_only_what_options_leave_open(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    left = in_terminal(monkeypatch, "Ann", "none")
+    assert new_bare(env, *options(license="MIT", formal_areas=None)) == 0
+    assert list(left) == []
+
+
+@pytest.mark.parametrize("typed", [[], ["go", "A demo."]])
+def test_terminal_closed_input_writes_nothing(typed: list[str], env: Env, monkeypatch: pytest.MonkeyPatch,
+                                              capfd: pytest.CaptureFixture[str]) -> None:
+    in_terminal(monkeypatch, *typed)
+    assert new_bare(env) != 0
+    assert "nothing was written" in capfd.readouterr().err
+    assert not (env.work / "demo").exists()
+
+
+# E-028: options without a terminal
+
+
+def test_missing_options_are_all_listed(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    assert new_bare(env, "--description", "skip") == 1
+    err = capfd.readouterr().err
+    listed = [line.strip() for line in err.splitlines() if line.startswith("      ")]
+    commands = [f"{name} (unless --language includes python)" for name in ["--build", "--test", "--run", "--lint"]]
+    assert listed == ["--language", "--license", "--copyright-holder (with --license MIT)", *commands, "--commits",
+                      "--formal-areas"]
+    assert not (env.work / "demo").exists()
+
+
+def test_missing_options_follow_the_choices(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    assert new_bare(env, "--language", "python", "--license", "MIT") == 1
+    err = capfd.readouterr().err
+    listed = [line.strip() for line in err.splitlines() if line.startswith("      ")]
+    assert listed == ["--description", "--copyright-holder", "--commits", "--formal-areas"]
+
+
+@pytest.mark.parametrize("args, message", [
+    (options(description=""), "--description: an answer is required"),
+    (options(description="two\nlines"), "--description: use a single line"),
+    (options(description="TODO: later"), "--description: this reads as a TODO placeholder"),
+    (options(language="cobol"), "--language: 'cobol' is not one of"),
+    (options(language=""), "--language: choose at least one"),
+    (options(license="todo"), "--license: 'todo' is not one of"),
+    (options(language="python"), "--test does not apply with --language python"),
+    (options(copyright_holder="Ann"), "--copyright-holder applies only with --license MIT"),
+])
+def test_invalid_options(args: list[str], message: str, env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    assert new_bare(env, *args) == 1
+    assert message in capfd.readouterr().err
+    assert not (env.work / "demo").exists()
+
+
+def last_block(out: str) -> list[str]:
+    return out.rstrip("\n").split("\n\n")[-1].splitlines()
+
+
+def test_summary_lists_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    args = options(description="todo", license="MIT", copyright_holder="todo", build="skip", test="todo",
+                   commits="skip", formal_areas="skip")
+    assert newproj("new", "demo", *args, "--template-path", str(env.template)) == 0  # with a remote
+    assert last_block(capfd.readouterr().out) == [
+        "Marked TODO, to fill in:", "  description (AGENTS.md, README.md)", "  copyright holder (LICENSE)",
+        "  test command (AGENTS.md)", "Skipped, left out:", "  build command (AGENTS.md)",
+        "  who makes commits (AGENTS.md)", "  areas that always need extra care (AGENTS.md)"]
+
+
+def test_summary_when_nothing_is_left(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    assert new_local(env, "--no-remote") == 0
+    assert last_block(capfd.readouterr().out) == ["Nothing is left to fill in."]
+
+
+# E-028: the Python starter
+
+
+def test_starter_is_committed_with_its_lockfile(env: Env) -> None:
+    assert new_bare(env, *python_options()) == 0
+    project = env.work / "demo"
+    assert_committed(project)
+    tracked = git(project, "ls-files").splitlines()
+    for name in ["pyproject.toml", "uv.lock", "src/demo/__init__.py", "tests/test_main.py"]:
+        assert name in tracked
+
+
+def test_no_starter_without_python(env: Env) -> None:
+    assert new_local(env, "--no-remote") == 0
+    for name in ["pyproject.toml", "uv.lock", "src", "tests"]:
+        assert not (env.work / "demo" / name).exists()
+
+
+@pytest.mark.parametrize("terminal", [False, True])
+def test_starter_without_uv_writes_nothing(terminal: bool, env: Env, monkeypatch: pytest.MonkeyPatch,
+                                           capfd: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(new, "which", lambda tool: None if tool == "uv" else shutil.which(tool))
+    if terminal:
+        in_terminal(monkeypatch, "python")
+        assert new_bare(env) == 1
+    else:
+        assert new_bare(env, *python_options()) == 1
+    assert "uv is not installed" in capfd.readouterr().err
+    assert not (env.work / "demo").exists()
+
+
+def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    env.monkeypatch.setenv("FAKE_UV_MODE", "fail")
+    assert newproj("new", "demo", *python_options(), "--template-path", str(env.template)) == 1
+    project = env.work / "demo"
+    assert (project / "pyproject.toml").is_file()
+    assert not (project / ".git").exists()
+    assert env.gh_calls() and not any(call.startswith("repo create") for call in env.gh_calls())
+    err = capfd.readouterr().err
+    steps = [line.strip() for line in err.split("finish with:")[1].strip().splitlines()]
+    assert steps[:2] == [f"cd {project}", "uv lock"]
+    assert steps[-2:] == ["gh repo create fake-user/demo --private --source . --remote origin --push",
+                          "git remote set-head origin --auto"]
+    # The printed Git steps finish the project.
+    env.monkeypatch.setenv("FAKE_UV_MODE", "ok")
+    subprocess.run([shutil.which("uv"), "lock"], cwd=project, check=True)
+    git(project, "init", "-b", "main")
+    git(project, "config", "core.hooksPath", ".githooks")
+    git(project, "add", "-A")
+    git(project, "commit", "-m", MESSAGE)
+    assert steps[2:6] == ["git init -b main", "git config core.hooksPath .githooks", "git add -A",
+                          f'git commit -m "{MESSAGE}"']
+    assert_committed(project)
+
+
+def test_starter_refuses_the_name_of_its_own_tool(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    assert newproj("new", "ruff", "--no-remote", *python_options(), "--template-path", str(env.template)) == 1
+    assert "choose another project name" in capfd.readouterr().err
+    assert newproj("new", "ruff", "--no-remote", *options(), "--template-path", str(env.template)) == 0
+
+
+@pytest.mark.parametrize("name, package", [("my-app", "my_app"), ("3d-tool", "app_3d_tool"), ("class", "class_app"),
+                                           ("json", "json_app"), ("test-main", "test_main_app")])
+def test_package_name(name: str, package: str) -> None:
+    assert new.package_name(name) == package
+
+
+@pytest.fixture(scope="session")
+def uv_cache() -> str:
+    """The real uv cache, read before a test isolates the environment, so uv downloads little."""
+    return subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.mark.parametrize("name", ["demo", "json"])  # json: the package cannot have the project's name
+def test_starter_commands_work(name: str, uv_cache: str, env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the real uv, which needs the network when its cache is empty: every listed command exits 0."""
+    for fake in env.bin.glob("uv*"):
+        fake.unlink()
+    monkeypatch.setenv("UV_CACHE_DIR", uv_cache)
+    monkeypatch.setenv("UV_PYTHON", sys.executable)
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    args = python_options(license="MIT", copyright_holder="Ann")
+    assert newproj("new", name, "--no-remote", *args, "--template-path", str(env.template)) == 0
+    project = env.work / name
+    assert_committed(project)
+    locked = {package["name"] for package in tomllib.loads(read(project / "uv.lock"))["package"]}
+    assert locked - {name} <= new.STARTER_PACKAGES
+    commands = dict(re.findall(r"^- (\w+): `(.+)`$", read(project / "AGENTS.md").split("## Environment")[0],
+                               re.MULTILINE))
+    assert list(commands) == ["Build", "Test", "Run", "Lint", "Format"]
+    for command in commands.values():
+        done = subprocess.run(command.split(), cwd=project, capture_output=True, text=True)
+        assert done.returncode == 0, f"{command}: {done.stdout}{done.stderr}"
+        if command == commands["Run"]:
+            assert done.stdout.strip() == f"{name} 0.1.0"
+    assert git(project, "status", "--porcelain") == ""

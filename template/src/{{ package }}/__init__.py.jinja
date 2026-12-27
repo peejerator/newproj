@@ -1,0 +1,9 @@
+"""{{ project_name }}: the command prints the project name and version."""
+
+from importlib.metadata import version
+
+NAME = "{{ project_name }}"
+
+
+def main() -> None:
+    print(NAME, version(NAME))

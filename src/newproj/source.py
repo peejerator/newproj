@@ -114,15 +114,13 @@ def copy(src: Path, target: Path, ref: str, options: dict) -> None:
                   file=sys.stderr)
 
 
-def render(name: str, target: Path, template_path: Path | None, quiet: bool = False) -> None:
+def render(answers: dict[str, object], target: Path, template_path: Path | None, quiet: bool = False) -> None:
     """Run `copier copy` at the CLI's tag, or from `template_path`. Runs no Copier tasks (spec 19.3).
 
-    `quiet` hides Copier's list of the files it writes.
+    `answers` are the template's answers. Copier never asks: a question without an answer gets the
+    template's default. `quiet` hides Copier's list of the files it writes.
     """
-    interactive = sys.stdin.isatty()
-    if not interactive:
-        print("stdin is not a terminal: using the template's default answers.")
-    options = dict(data={"project_name": name}, defaults=not interactive, skip_tasks=True, quiet=quiet)
+    options = dict(data=answers, defaults=True, skip_tasks=True, quiet=quiet)
     if template_path is not None:
         # HEAD renders the working tree, uncommitted changes included, even when the
         # directory is a Git repository with release tags (E-002).
@@ -133,7 +131,7 @@ def render(name: str, target: Path, template_path: Path | None, quiet: bool = Fa
     copy(clone, target, name_tag, options)
     # Record the repository URL, not this machine's cache path, so the answers file
     # works on every machine and leaks no local path.
-    answers = target / ANSWERS
-    lines = answers.read_bytes().decode("utf-8").splitlines(keepends=True)
+    recorded = target / ANSWERS
+    lines = recorded.read_bytes().decode("utf-8").splitlines(keepends=True)
     lines = [f"_src_path: {TEMPLATE_URL}\n" if line.startswith("_src_path:") else line for line in lines]
-    answers.write_bytes("".join(lines).encode("utf-8"))
+    recorded.write_bytes("".join(lines).encode("utf-8"))

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from newproj import state
+from newproj import facts, state
 from newproj.tools import git_config, run, which
 
 ANSWERS = ".copier-answers.yml"
@@ -328,6 +328,24 @@ def instruction_files(report: Report, root: Path) -> None:
             report.add("PASS", "CLAUDE.md imports AGENTS.md and the protocol")
 
 
+def project_facts(report: Report, root: Path, values: dict[str, str]) -> None:
+    """ERRATA E-028: TODO placeholders, and skipped items the files still lack."""
+    ok = True
+    for name in facts.FILES:
+        text = read_text(root / name)
+        if text is None:
+            continue
+        for number, line in facts.placeholders(text):
+            report.add("WARN", f"{name}:{number} still has a TODO placeholder", [line])
+            ok = False
+        for fact in facts.FACTS:
+            if name in fact.files and values.get(fact.key) == facts.SKIP and fact.missing(name, text):
+                report.add("INFO", f"Skipped item still missing from {name}: {fact.label}", [fact.hint])
+                ok = False
+    if ok:
+        report.add("PASS", "No TODO placeholders or skipped items left to fill in")
+
+
 def neutral_diff(doc: state.Doc, st: state.State) -> list[str]:
     expected = read_text(st.neutral_dir / doc.name) or ""
     actual = (doc.data or b"").decode("utf-8", errors="replace")
@@ -499,6 +517,7 @@ def project(report: Report, root: Path) -> None:
     owned_files(report, git, root, values)
     protocol_and_skills(report, git, root)
     instruction_files(report, root)
+    project_facts(report, root, values)
     st = state.load(root)
     task_files(report, st)
     if git is None:

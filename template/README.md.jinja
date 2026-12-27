@@ -1,5 +1,7 @@
 # {{ project_name }}
-{% if description %}
+{% if description == 'todo' %}
+TODO: describe the project in one line.
+{% elif description != 'skip' %}
 {{ description }}
 {% endif %}
 Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md).

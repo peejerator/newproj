@@ -35,6 +35,9 @@ INTERACTIVE_FIXTURE_IDS = ["B1", "B4", "B5", "B6", "B9", "B10", "B11"]
 START_TASK_FIXTURE_IDS = ["B12", "B13"]
 FIXTURE_IDS = INTERACTIVE_FIXTURE_IDS + START_TASK_FIXTURE_IDS
 STATE_PY = ".agents/skills/resume/scripts/state.py"
+# The TODO items are filled in by each fixture's setup.py (shared.fill_agents_md).
+ANSWERS = ["--language", "other", "--license", "none", "--description", "todo", "--build", "none", "--test", "todo",
+           "--run", "todo", "--lint", "skip", "--commits", "skip", "--formal-areas", "none"]
 NEWPROJ = "import sys; from newproj.cli import main; sys.exit(main(sys.argv[1:]))"
 
 
@@ -56,7 +59,7 @@ def git_env() -> dict[str, str]:
 
 def run(args: list[str], cwd: Path, check: bool = True) -> subprocess.CompletedProcess[str]:
     # An empty pipe, not DEVNULL: on Windows, NUL is a character device that isatty() reports as a
-    # terminal, so `newproj new` would prompt and Copier would fail with "No Windows console found".
+    # terminal, so `newproj new` would treat it as one.
     result = subprocess.run(args, cwd=cwd, env=git_env(), input="", capture_output=True,
                             text=True, encoding="utf-8", errors="replace", check=False)
     if check and result.returncode != 0:
@@ -187,7 +190,7 @@ def setup(fixture: str, project_dir: Path, template_path: Path) -> Path:
         raise HarnessError(f"{project_dir.parent} is inside a Git repository; choose a directory outside any "
                            "repository, so the agent sees only the fixture project")
     project_dir.parent.mkdir(parents=True, exist_ok=True)
-    run([sys.executable, "-c", NEWPROJ, "new", project_dir.name, "--no-remote",
+    run([sys.executable, "-c", NEWPROJ, "new", project_dir.name, "--no-remote", *ANSWERS,
          "--template-path", str(template_path)], project_dir.parent)
     project = Project(project_dir)
     module = fixture_module(fixture, "setup")

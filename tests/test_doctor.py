@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import Env, git, newproj, write_gitconfig
+from conftest import Env, git, newproj, options, write_gitconfig
 from newproj import doctor, state
 
 LINE = re.compile(r"  (PASS|WARN|FAIL|INFO)  ?(.*)")
@@ -615,11 +615,58 @@ def test_default_branch_several_remotes_without_origin(project: Path, env: Env,
 
 
 def test_default_branch_with_remote(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
-    assert newproj("new", "demo", "--template-path", str(env.template)) == 0
+    assert newproj("new", "demo", *options(), "--template-path", str(env.template)) == 0
     capfd.readouterr()
     _, _, checks = run_doctor(env.work / "demo", capfd)
     assert has(checks, "PASS", "Default branch: main (step 1: refs/remotes/origin/HEAD)")
     assert not has(checks, "INFO", "set-head")
+
+
+# E-028: project facts
+
+
+def edit_file(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new), encoding="utf-8", newline="\n")
+
+
+def test_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    args = options(description="todo", build="skip", test="todo", commits="skip", formal_areas="skip")
+    assert newproj("new", "demo", "--no-remote", *args, "--template-path", str(env.template)) == 0
+    capfd.readouterr()
+    project = env.work / "demo"
+    code, out, checks = run_doctor(project, capfd)
+    assert code == 0
+    lines = (project / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+    number = lines.index("- Test: TODO: add the command, or none.") + 1
+    warnings = [message for message in levels(checks, "WARN") if "TODO placeholder" in message]
+    assert warnings == ["AGENTS.md:9 still has a TODO placeholder",
+                        f"AGENTS.md:{number} still has a TODO placeholder",
+                        "README.md:3 still has a TODO placeholder"]
+    skipped = [message for message in levels(checks, "INFO") if message.startswith("Skipped")]
+    assert skipped == [f"Skipped item still missing from AGENTS.md: {item}" for item in
+                       ["build command", "who makes commits", "areas that always need extra care"]]
+
+    edit_file(project / "AGENTS.md", "TODO: describe the project in one paragraph.", "A TODO list app.")
+    edit_file(project / "README.md", "TODO: describe the project in one line.", "TODO list app.")
+    edit_file(project / "AGENTS.md", "- Test: TODO: add the command, or none.", "- Test: `make test`\n- Build: none")
+    edit_file(project / "AGENTS.md", "\n\n## Where", "\n- The user makes every commit.\n- Payments are formal tier.\n\n## Where")
+    _, out, checks = run_doctor(project, capfd)
+    assert "placeholder [" not in out and "Skipped" not in out
+    assert has(checks, "PASS", "No TODO placeholders or skipped items left")
+
+
+def test_placeholders_of_earlier_templates(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    old = ["TODO: describe the project in one paragraph.", "- Build: TODO",
+           "- Lint and format: TODO (remove if not applicable)",
+           "- TODO: areas that always count as formal tier for this project, if any."]
+    (project / "AGENTS.md").write_text("\n".join([doctor.PROTOCOL_LINE, *old]) + "\n", encoding="utf-8")
+    code, out, checks = run_doctor(project, capfd)
+    assert code == 0
+    assert [message.split()[0] for message in levels(checks, "WARN")] == [f"AGENTS.md:{n}" for n in range(2, 6)]
+    for line in old:
+        assert line in out
 
 
 # AC-5: attribution

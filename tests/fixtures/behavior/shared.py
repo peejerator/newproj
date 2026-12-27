@@ -119,16 +119,13 @@ if __name__ == "__main__":
 
 
 def fill_agents_md(project, description: str, test: str, run: str, conventions: str) -> None:
-    """Replace the template's TODO lines in AGENTS.md with this project's facts."""
+    """Fill in the TODO items `scripts/behavior.py` asked for with this project's facts."""
     project.replace("AGENTS.md", "TODO: describe the project in one paragraph.", description)
-    project.replace("AGENTS.md", "- Build: TODO", "- Build: none (no build step)")
-    project.replace("AGENTS.md", "- Test: TODO", f"- Test: {test}")
-    project.replace("AGENTS.md", "- Run: TODO", f"- Run: {run}")
-    project.replace("AGENTS.md", "- Lint and format: TODO (remove if not applicable)\n", "")
-    project.replace("AGENTS.md",
-                    "- TODO: language and style conventions, commit conventions, module boundaries, files not to "
-                    "modify, platform constraints.", conventions)
-    project.replace("AGENTS.md", "- TODO: areas that always count as formal tier for this project, if any.\n", "")
+    project.replace("README.md", "TODO: describe the project in one line.", description)
+    project.replace("AGENTS.md", "- Build: none", "- Build: none (no build step)")
+    project.replace("AGENTS.md", "- Test: TODO: add the command, or none.", f"- Test: {test}")
+    project.replace("AGENTS.md", "- Run: TODO: add the command, or none.", f"- Run: {run}")
+    project.replace("AGENTS.md", "\n\n## Project-specific rules\n", f"\n{conventions}\n\n## Project-specific rules\n")
 
 
 def ignore_bytecode(project) -> None:

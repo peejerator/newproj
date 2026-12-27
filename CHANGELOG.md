@@ -4,6 +4,11 @@ All notable changes to `newproj` are recorded here, one section per release (spe
 
 ## Unreleased
 
+- `newproj new` leaves nothing blank silently. It asks for every project fact that `AGENTS.md` and `README.md` contain, including who makes commits and which areas always need extra care. Answer `skip` to leave an item out or `todo` to keep it as a TODO; the last lines it prints list both.
+- `newproj new` without a terminal now needs every answer as an option (`--language`, `--license`, `--description`, and so on; see `newproj new --help`). It lists all missing options and writes nothing. Before, it used default answers.
+- Python projects start with a working uv, pytest, and ruff setup: a `src/` package, a command that prints the project name and version, a test, and `uv.lock`. This needs `uv`.
+- `newproj doctor` warns about each TODO placeholder in `AGENTS.md`, `README.md`, and `LICENSE`, including those of earlier versions, and lists skipped items that are still missing.
+- `newproj adopt` names the project facts that still need filling in instead of writing TODO placeholders. It never adds the Python starter.
 - `newproj new` and `newproj adopt` no longer fail intermittently when Git maintenance repacks the local template repository during Copier's clone: they wait for a running maintenance or `gc` to finish, and retry the copy once if a Git command fails (issue #35).
 
 ## v0.1.0

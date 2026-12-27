@@ -5,44 +5,67 @@ Project instructions for AI agents. Keep this file under about 150 lines; move r
 ## Project
 
 Name: `{{ project_name }}`
-
-{{ description if description else "TODO: describe the project in one paragraph." }}
-
+{% if description == 'todo' %}
+TODO: describe the project in one paragraph.
+{% elif description != 'skip' %}
+{{ description }}
+{% endif %}
 ## Agent protocol
 
 At the start of every session, read and follow `docs/AGENT_PROTOCOL.md`.
 
 ## Commands
-
-- Build: TODO
-- Test: TODO
-- Run: TODO
-- Lint and format: TODO (remove if not applicable)
-
+{% if starter %}
+- Build: `uv build`
+- Test: `uv run pytest`
+- Run: `uv run {{ project_name }}`
+- Lint: `uv run ruff check`
+- Format: `uv run ruff format`
+{% elif [build_command, test_command, run_command, lint_command] | reject('equalto', 'skip') | list %}
+{%- for label, answer in [('Build', build_command), ('Test', test_command), ('Run', run_command), ('Lint and format', lint_command)] if answer != 'skip' %}
+{%- if answer == 'todo' %}
+- {{ label }}: TODO: add the command, or none.
+{%- elif answer == 'none' or '`' in answer %}
+- {{ label }}: {{ answer }}
+{%- else %}
+- {{ label }}: `{{ answer }}`
+{%- endif %}
+{%- endfor %}
+{% endif %}
 ## Environment
-
-Fill in only when the project has non-obvious requirements, so an agent can tell a check it cannot run from a check that failed:
-
-- runtime and toolchain versions, and the lockfiles that pin dependencies;
-- OS or hardware requirements;
-- required environment variables, by name only, never values;
-- external services, and the fixtures or test doubles that stand in for them;
-- what each environment (local machines, CI, remote agents) can and cannot run.
-
-A check an environment cannot run is recorded as `NOT RUN` with the reason, never as `FAIL`.
+{% if starter %}
+- Python 3.11 or newer, managed by `uv`. `pyproject.toml` declares the dependencies and `uv.lock` pins them.
+{%- endif %}
+- A check an environment cannot run is recorded as `NOT RUN` with the reason, never as `FAIL`.
 
 ## Conventions
 
 - LF line endings everywhere (`.gitattributes`).
 - Template-managed files (`docs/AGENT_PROTOCOL.md`, `docs/PROMPTS.md`, `.githooks/`, and the skills under `.agents/skills/` and `.claude/skills/` other than `project-*` skills) change only through template updates: never edit them by hand, and exclude them from formatters and linters.
-- TODO: language and style conventions, commit conventions, module boundaries, files not to modify, platform constraints.
+{%- if starter %}
+- Python: src layout (`src/{{ package }}/`), tests in `tests/` with pytest, ruff for lint and format. Ruff excludes the template-managed files.
+- Add dependencies with `uv add` (development tools with `uv add --dev`), and commit `uv.lock` with `pyproject.toml`.
+{%- endif %}
 
 ## Project-specific rules
 
 - Never commit secrets or credentials.
 - Never add Co-Authored-By trailers, "Generated with" footers, or other AI attribution to commits or pull requests.
 - Do not rewrite accepted entries in `docs/DECISIONS.md`; supersede them with new entries.
-- TODO: areas that always count as formal tier for this project, if any.
+{%- if commits == 'user' %}
+- Commits: the user makes every commit. The agent never commits: it stages the work and prints the exact commit command.
+{%- elif commits == 'agent' %}
+- Commits: the agent commits its own work, on the task branch when a task is active.
+{%- elif commits == 'todo' %}
+- Commits: TODO: say who makes commits.
+{%- elif commits != 'skip' %}
+- Commits: {{ commits }}
+{%- endif %}
+{%- if formal_areas == 'todo' %}
+- Always formal tier: TODO: name the areas that always need extra care, or none.
+{%- elif formal_areas not in ['skip', 'none'] %}
+- Always formal tier: {{ formal_areas }}
+{%- endif %}
 
 ## Where to find more
 
