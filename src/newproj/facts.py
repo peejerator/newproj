@@ -28,6 +28,9 @@ BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
 # Text that only mentions the word, such as "A TODO list app", is not a placeholder.
 PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
 DESCRIBING = re.compile(r"(?i)##\s+(?:project|about|overview|description|introduction)\s*$")
+# What the template writes next to the description in README.md and AGENTS.md.
+TEMPLATE_LINES = re.compile(r"Instructions for people and AI agents working on this project are in "
+                            r"\[`AGENTS\.md`\]\(AGENTS\.md\)\.|Name: `[^`]*`")
 HEADING = re.compile(r"^#{1,6}\s")
 
 
@@ -57,7 +60,8 @@ class Fact:
 def command(name: str, label: str, filled: str) -> Fact:
     return Fact(f"{name}_command", f"--{name}", f"{label.lower()} command", f"{label} command?", ("AGENTS.md",),
                 f"Add it under '## Commands' in AGENTS.md: - {label}: `<command>`, or none",
-                filled=rf"(?i){BULLET}[*_]*{filled}[^:\n]*:[*_]*[ \t]*\S", none="says there is none")
+                filled=rf"(?i){BULLET}[*_]*(?:{filled})(?:\s+commands?)?(?:\s*\([^)\n]*\))?[*_]*:[*_]*[ \t]*\S",
+                none="says there is none")
 
 
 DESCRIPTION = Fact("description", "--description", "description", "One-line description of the project?",
@@ -66,13 +70,14 @@ DESCRIPTION = Fact("description", "--description", "description", "One-line desc
 LICENSE = Fact("license", "--license", "license", "License?", (), "", choices=tuple(LICENSES.items()))
 COPYRIGHT_HOLDER = Fact("copyright_holder", "--copyright-holder", "copyright holder",
                         "Copyright holder for the MIT license?", ("LICENSE",),
-                        "Add it below the title of LICENSE: Copyright (c) <holder>", filled=r"^\s*Copyright\b.*\S",
-                        applies=r"Permission is hereby granted, free of charge")
+                        "Add it below the title of LICENSE: Copyright (c) <holder>", filled=r"^\s*(?:Copyright\b|\(c\)|©).*\S",
+                        # The condition only MIT has in these words, and which refers to the line.
+                        applies=r"above\s+copyright\s+notice\s+and\s+this\s+permission\s+notice\s+shall\s+be")
 COMMANDS = [
-    command("build", "Build", r"build\b"),
-    command("test", "Test", r"(?:run\s+)?(?:the\s+)?tests?\b"),
-    command("run", "Run", r"run\b(?!\s+(?:the\s+)?tests?\b)"),
-    command("lint", "Lint and format", r"(?:lint|format)"),
+    command("build", "Build", r"build"),
+    command("test", "Test", r"(?:run\s+)?(?:the\s+)?tests?"),
+    command("run", "Run", r"run"),
+    command("lint", "Lint and format", r"(?:lint|format)(?:\s*(?:and|or|/|,)\s*(?:lint|format))?"),
 ]
 # These two rules are free text, so only their labels count as filled in: other wording cannot be told apart
 # from a line that merely mentions commits or formal tasks.
@@ -110,8 +115,7 @@ def has_description(name: str, text: str) -> bool:
     for line in lines:
         if line.startswith("## "):
             describes = DESCRIBING.match(line) is not None
-        elif (describes and line.strip() and not HEADING.match(line) and not line.startswith("Name:")
-              and "AGENTS.md" not in line):
+        elif describes and line.strip() and not HEADING.match(line) and not TEMPLATE_LINES.fullmatch(line.strip()):
             return True
     return False
 

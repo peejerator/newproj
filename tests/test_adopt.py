@@ -578,10 +578,19 @@ def test_cancelled_questions_write_nothing(env: Env, monkeypatch: pytest.MonkeyP
     assert_nothing_written(repo, before)
 
 
+MIT = (TEMPLATE / "_includes" / "licenses" / "MIT.jinja").read_text(encoding="utf-8")
+MIT_TERMS = MIT[MIT.index("Permission is hereby"):]
+BOOST = ("Boost Software License - Version 1.0 - August 17th, 2003\n\nPermission is hereby granted, free of charge, to "
+         "any person or organization\nobtaining a copy of the software and accompanying documentation covered by\nthis "
+         "license\n\nThe copyright notices in the Software and this entire statement, including\nthe above license "
+         "grant, this restriction and the following disclaimer,\nmust be included in all copies of the Software\n")
+
+
 @pytest.mark.parametrize("license_text, reported", [
     ((TEMPLATE / "_includes" / "licenses" / "Apache-2.0.txt").read_text(encoding="utf-8"), False),
-    ("MIT License\n\nCopyright (c) Ann\n\nPermission is hereby granted, free of charge, to any person\n", False),
-    ("MIT License\n\nPermission is hereby granted, free of charge, to any person\n", True),
+    (BOOST, False),
+    (f"MIT License\n\nCopyright (c) Ann\n\n{MIT_TERMS}", False),
+    (f"MIT License\n\n{MIT_TERMS}", True),
 ])
 def test_copyright_holder_applies_to_mit_only(license_text: str, reported: bool, env: Env,
                                               capfd: pytest.CaptureFixture[str]) -> None:

@@ -373,7 +373,7 @@ def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks
     else:
         print("\nAdoption completed; nothing requires review.")
     if to_fill:
-        print(f"\nProject facts still to fill in (not found in these files; a rule counts only with the template's label):{listed(to_fill)}")
+        print(f"\nProject facts still to fill in (not found in these files in the template's form):{listed(to_fill)}")
     print("\nNext steps (newproj adopt did not stage or commit anything):")
     steps = ["Run the bootstrap skill before continuing: /bootstrap in Claude Code, $bootstrap in Codex. "
              "It reconciles AGENTS.md, CLAUDE.md, TASK.md, and HANDOFF.md with this project and works through "
