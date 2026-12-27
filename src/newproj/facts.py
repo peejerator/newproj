@@ -27,6 +27,7 @@ BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
 # `TODO` alone, or followed by a colon or a parenthesis, at the start of a line, a list item, or a labeled value.
 # Text that only mentions the word, such as "A TODO list app", is not a placeholder.
 PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
+DESCRIBING = re.compile(r"(?i)##\s+(?:project|about|overview|description|introduction)\s*$")
 HEADING = re.compile(r"^#{1,6}\s")
 
 
@@ -73,11 +74,15 @@ COMMITS = Fact("commits", "--commits", "who makes commits",
                "Who makes commits? user: the user makes every commit; agent: the agent commits its own work; "
                "or a rule in your own words.",
                ("AGENTS.md",), "Add a rule to AGENTS.md, for example: - Commits: the user makes every commit.",
-               filled=rf"(?i){BULLET}(?:commits:[ \t]*\S|.*\b(?:user|agent)\b.*\bcommits?\b)")
+               filled=rf"(?i){BULLET}(?:commits:[ \t]*\S|(?!always formal tier:)"
+                      r"(?:.*\b(?:user|agent|maintainer|owner)s?\b.*\bcommits?\b"
+                      r"|.*\bcommits?\b.*\b(?:user|agent|maintainer|owner)s?\b))")
 FORMAL_AREAS = Fact("formal_areas", "--formal-areas", "areas that always need extra care",
                     "Which areas always need extra care (formal tier), for example payments or data migrations?",
                     ("AGENTS.md",), "Add a rule to AGENTS.md: - Always formal tier: <areas>, or none",
-                    filled=rf"(?i){BULLET}.*\bformal\b", none="means no area does")
+                    # A rule about commits may mention formal tasks without naming the areas.
+                    filled=rf"(?i){BULLET}(?:always formal tier:[ \t]*\S"
+                           r"|(?!.*\bcommits?\b).*\b(?:formal|extra care)\b)", none="means no area does")
 
 FACTS = [DESCRIPTION, LICENSE, COPYRIGHT_HOLDER, *COMMANDS, COMMITS, FORMAL_AREAS]
 LANGUAGES_OPTION = "--language"
@@ -94,14 +99,17 @@ def placeholders(text: str) -> Iterator[tuple[int, str]]:
 
 
 def has_description(name: str, text: str) -> bool:
-    """Whether the file describes the project: prose under '## Project' in AGENTS.md, or below the title."""
+    """Whether the file describes the project: prose in a section such as '## Project', or below the title.
+
+    The text below the title of AGENTS.md counts only without such a section; the template's explains the file.
+    """
     lines = text.splitlines()
-    starts = [i for i, line in enumerate(lines) if re.match(r"(?i)##\s+project\s*$", line)]
-    start = starts[0] + 1 if name == "AGENTS.md" and starts else 0
-    for line in lines[start:]:
+    describes = name != "AGENTS.md" or not any(DESCRIBING.match(line) for line in lines)
+    for line in lines:
         if line.startswith("## "):
-            return False
-        if line.strip() and not HEADING.match(line) and not line.startswith("Name:") and "AGENTS.md" not in line:
+            describes = DESCRIBING.match(line) is not None
+        elif (describes and line.strip() and not HEADING.match(line) and not line.startswith("Name:")
+              and "AGENTS.md" not in line):
             return True
     return False
 
@@ -182,12 +190,18 @@ def from_options(args: argparse.Namespace) -> tuple[dict[str, object], list[str]
             answers[fact.key] = parse_choice(given, dict(fact.choices)) if fact.choices else parse_text(fact, given)
         except ValueError as error:
             problems.append(f"{fact.option}: {error}")
+    return answers, problems
+
+
+def conflicts(args: argparse.Namespace, answers: dict[str, object]) -> list[str]:
+    """Options that the languages or the license, given or asked, make meaningless."""
+    problems = []
     if STARTER_LANGUAGE in answers.get("languages", []):
         problems += [f"{fact.option} does not apply with {LANGUAGES_OPTION} python: the starter sets the command"
                      for fact in COMMANDS if getattr(args, fact.key) is not None]
     if args.copyright_holder is not None and answers.get("license", "MIT") != "MIT":
         problems.append(f"{COPYRIGHT_HOLDER.option} applies only with {LICENSE.option} MIT")
-    return answers, problems
+    return problems
 
 
 def missing_options(args: argparse.Namespace) -> list[str]:

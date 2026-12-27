@@ -17,10 +17,18 @@ HOOKS_PATH = ".githooks"
 SET_HEAD = ["git", "remote", "set-head", "origin", "--auto"]
 LOCK = ["uv", "lock"]
 # The starter's development tools and everything they depend on: a project with one of these names could not
-# be locked. `uv run python` would run the project instead of Python.
-STARTER_PACKAGES = {"colorama", "iniconfig", "packaging", "pluggy", "pygments", "pytest", "ruff", "python"}
-# Import names that something else already uses: pytest ships py.py, and the starter has tests/test_main.py.
-TAKEN_MODULES = {"py", "test_main", "tests"}
+# be locked.
+STARTER_PACKAGES = {"colorama", "iniconfig", "packaging", "pluggy", "pygments", "pytest", "ruff"}
+# Command names the starter's command cannot have: uv reserves Python's, and pygments installs pygmentize.
+RESERVED_COMMAND = re.compile(r"python\d*w?|pygmentize")
+# Standard library modules that only some Python versions from 3.11 on have. The project may run on another
+# version than newproj, so sys.stdlib_module_names is not enough.
+OTHER_STDLIB = {"aifc", "annotationlib", "asynchat", "asyncore", "audioop", "cgi", "cgitb", "chunk", "compression",
+                "crypt", "distutils", "imghdr", "imp", "lib2to3", "mailcap", "msilib", "nis", "nntplib",
+                "ossaudiodev", "pipes", "profiling", "smtpd", "sndhdr", "spwd", "sunau", "telnetlib", "uu", "xdrlib"}
+# Import names that something else already uses: pytest ships py.py, the starter has tests/test_main.py, and
+# ruff skips directories with the last three names.
+TAKEN_MODULES = {"py", "test_main", "tests", "build", "dist", "venv"}
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -77,7 +85,7 @@ def package_name(name: str) -> str:
     package = name.replace("-", "_")
     if package[0].isdigit():
         return f"app_{package}"
-    if keyword.iskeyword(package) or package in sys.stdlib_module_names or package in TAKEN_MODULES:
+    if keyword.iskeyword(package) or package in sys.stdlib_module_names | OTHER_STDLIB | TAKEN_MODULES:
         return f"{package}_app"
     return package
 
@@ -91,6 +99,8 @@ def starter_problems(name: str, languages: list[str]) -> list[str]:
         problems.append("uv is not installed or not on PATH; the Python starter needs it (spec section 21)")
     if name in STARTER_PACKAGES:
         problems.append(f"the Python starter uses a package named {name}; choose another project name")
+    if RESERVED_COMMAND.fullmatch(name):
+        problems.append(f"the Python starter cannot add a command named {name}; choose another project name")
     return problems
 
 
@@ -193,7 +203,7 @@ def main(args: argparse.Namespace) -> int:
     target = Path.cwd() / args.name
     problems, owner = preflight(args, target)
     answers, invalid = facts.from_options(args)
-    problems += invalid
+    problems += invalid + facts.conflicts(args, answers)
     if "languages" in answers:
         problems += starter_problems(args.name, answers["languages"])
     if not facts.interactive():
@@ -210,6 +220,10 @@ def main(args: argparse.Namespace) -> int:
             problems = starter_problems(args.name, answers["languages"])
             if problems:
                 return fail(problems)
+        facts.ask(answers, [facts.LICENSE])
+        problems = facts.conflicts(args, answers)  # options that the languages or the license rule out
+        if problems:
+            return fail(problems)
         starter = facts.STARTER_LANGUAGE in answers["languages"]
         facts.ask(answers, facts.asked(answers["languages"]))
     except (KeyboardInterrupt, EOFError):
@@ -229,13 +243,11 @@ def main(args: argparse.Namespace) -> int:
     except Exception as error:  # Copier removes a destination it created when rendering fails.
         print(f"newproj new: copier copy failed: {error}", file=sys.stderr)
         return 1
-    code = finish(args, owner, target, starter)
-    print(facts.summary(answers), flush=True)
-    return code
+    return finish(args, owner, target, starter, facts.summary(answers))
 
 
-def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool) -> int:
-    """Lock, commit, and publish the rendered project."""
+def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool, summary: str) -> int:
+    """Lock, commit, and publish the rendered project, then print the summary."""
     if starter and not lock(target):
         print_unlocked(args, owner, target)
         return 1
@@ -247,4 +259,6 @@ def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool) ->
         print(f"The rendered files are in {shown(target)}.", file=sys.stderr)
         return 1
     print(f"Created {shown(target)} and committed {len(files)} files: {message}", flush=True)
-    return 0 if args.no_remote else publish(args, owner, target)
+    code = 0 if args.no_remote else publish(args, owner, target)
+    print(summary, flush=True)
+    return code

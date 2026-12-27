@@ -306,7 +306,7 @@ def new_bare(env: Env, *args: str) -> int:
 
 def test_terminal_asks_for_every_fact(env: Env, monkeypatch: pytest.MonkeyPatch,
                                       capfd: pytest.CaptureFixture[str]) -> None:
-    left = in_terminal(monkeypatch, "", "cobol", "Rust, go", "  ", "A demo.", "", "mit", "", "Ann", "", "none",
+    left = in_terminal(monkeypatch, "", "cobol", "Rust, go", "", "mit", "", "Ann", "  ", "A demo.", "", "none",
                        "cargo test", "SKIP", "Todo", "", "agent", "payments")
     assert new_bare(env) == 0
     assert list(left) == []
@@ -330,7 +330,7 @@ def test_terminal_asks_for_every_fact(env: Env, monkeypatch: pytest.MonkeyPatch,
 
 def test_terminal_does_not_ask_for_commands_with_python(env: Env, monkeypatch: pytest.MonkeyPatch,
                                                         capfd: pytest.CaptureFixture[str]) -> None:
-    left = in_terminal(monkeypatch, "python, go", "A demo.", "none", "user", "none")
+    left = in_terminal(monkeypatch, "python, go", "none", "A demo.", "user", "none")
     assert new_bare(env) == 0
     assert list(left) == []
     assert "command?" not in capfd.readouterr().out
@@ -343,12 +343,25 @@ def test_terminal_asks_only_what_options_leave_open(env: Env, monkeypatch: pytes
     assert list(left) == []
 
 
-@pytest.mark.parametrize("typed", [[], ["go", "A demo."]])
+@pytest.mark.parametrize("typed", [[], ["go", "none", "A demo."]])
 def test_terminal_closed_input_writes_nothing(typed: list[str], env: Env, monkeypatch: pytest.MonkeyPatch,
                                               capfd: pytest.CaptureFixture[str]) -> None:
     in_terminal(monkeypatch, *typed)
     assert new_bare(env) != 0
     assert "nothing was written" in capfd.readouterr().err
+    assert not (env.work / "demo").exists()
+
+
+@pytest.mark.parametrize("args, typed, message", [
+    (options(language=None, build="todo", test="skip", run=None, lint=None), ["python"], "--build does not apply"),
+    (options(license=None, copyright_holder="todo"), ["none"], "--copyright-holder applies only"),
+])
+def test_terminal_answer_that_rules_out_an_option(args: list[str], typed: list[str], message: str, env: Env,
+                                                  monkeypatch: pytest.MonkeyPatch,
+                                                  capfd: pytest.CaptureFixture[str]) -> None:
+    in_terminal(monkeypatch, *typed)
+    assert new_bare(env, *args) == 1
+    assert message in capfd.readouterr().err
     assert not (env.work / "demo").exists()
 
 
@@ -446,6 +459,7 @@ def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFi
     assert not (project / ".git").exists()
     assert env.gh_calls() and not any(call.startswith("repo create") for call in env.gh_calls())
     err = capfd.readouterr().err
+    assert "Nothing is left" not in err
     steps = [line.strip() for line in err.split("finish with:")[1].strip().splitlines()]
     assert steps[:2] == [f"cd {project}", "uv lock"]
     assert steps[-2:] == ["gh repo create fake-user/demo --private --source . --remote origin --push",
@@ -468,8 +482,26 @@ def test_starter_refuses_the_name_of_its_own_tool(env: Env, capfd: pytest.Captur
     assert newproj("new", "ruff", "--no-remote", *options(), "--template-path", str(env.template)) == 0
 
 
+@pytest.mark.parametrize("name", ["python", "python3", "pythonw", "pygmentize"])
+def test_starter_refuses_a_reserved_command(name: str, env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    assert newproj("new", name, "--no-remote", *python_options(), "--template-path", str(env.template)) == 1
+    assert f"cannot add a command named {name}" in capfd.readouterr().err
+    assert not (env.work / name).exists()
+
+
+def test_starter_package_is_never_ignored(env: Env) -> None:
+    """The .gitignore rules of the languages cover directories such as lib/ and logs/."""
+    for name in ["downloads", "lib", "env", "var", "target", "instance", "logs", "debug", "coverage", "bin"]:
+        assert newproj("new", name, "--no-remote", *python_options(language=",".join(facts.LANGUAGES)),
+                       "--template-path", str(env.template)) == 0, name
+        assert_committed(env.work / name)
+        assert f"src/{name}/__init__.py" in git(env.work / name, "ls-files").splitlines()
+
+
 @pytest.mark.parametrize("name, package", [("my-app", "my_app"), ("3d-tool", "app_3d_tool"), ("class", "class_app"),
-                                           ("json", "json_app"), ("test-main", "test_main_app")])
+                                           ("json", "json_app"), ("test-main", "test_main_app"),
+                                           ("compression", "compression_app"), ("imp", "imp_app"),
+                                           ("build", "build_app"), ("lib", "lib")])
 def test_package_name(name: str, package: str) -> None:
     assert new.package_name(name) == package
 
@@ -480,7 +512,7 @@ def uv_cache() -> str:
     return subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=True).stdout.strip()
 
 
-@pytest.mark.parametrize("name", ["demo", "json"])  # json: the package cannot have the project's name
+@pytest.mark.parametrize("name", ["demo", "json", "lib"])  # json: renamed package; lib: ignored directory
 def test_starter_commands_work(name: str, uv_cache: str, env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     """With the real uv, which needs the network when its cache is empty: every listed command exits 0."""
     for fake in env.bin.glob("uv*"):

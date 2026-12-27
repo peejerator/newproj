@@ -21,6 +21,10 @@
 {% include "template/_includes/gitignore/Windows.gitignore" %}
 # VS Code
 {% include "template/_includes/gitignore/VisualStudioCode.gitignore" %}
+{%- if starter %}
+# The package, whatever its name: a rule above may ignore a directory called build, lib, or logs.
+!/src/{{ package }}/
+{% endif %}
 # Environment files, and the context bundle (context.md)
 .env
 .env.*

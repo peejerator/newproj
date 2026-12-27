@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from conftest import Env, git, newproj, options, write_gitconfig
-from newproj import doctor, state
+from newproj import doctor, facts, state
 
 LINE = re.compile(r"  (PASS|WARN|FAIL|INFO)  ?(.*)")
 
@@ -655,6 +655,25 @@ def test_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> 
     _, out, checks = run_doctor(project, capfd)
     assert "placeholder [" not in out and "Skipped" not in out
     assert has(checks, "PASS", "No TODO placeholders or skipped items left")
+
+
+@pytest.mark.parametrize("key, name, line, filled", [
+    ("commits", "AGENTS.md", "- Commits are made by the user.", True),
+    ("commits", "AGENTS.md", "- The agent may commit on task branches.", True),
+    ("commits", "AGENTS.md", "- Always formal tier: anything the agent commits", False),
+    ("commits", "AGENTS.md", "- Never commit secrets or credentials.", False),
+    ("formal_areas", "AGENTS.md", "- Payments always need extra care.", True),
+    ("formal_areas", "AGENTS.md", "- Always formal tier: commit signing", True),
+    ("formal_areas", "AGENTS.md", "- Commits: agent, except formal tasks", False),
+    ("run_command", "AGENTS.md", "- Run tests: `make test`", False),
+    ("run_command", "AGENTS.md", "- **Run**: `make run`", True),
+    ("run_command", "AGENTS.md", "- Run:", False),
+    ("description", "README.md", "## About\n\nCounts words.", True),
+    ("description", "README.md", "## Build\n\nUse make.", False),
+])
+def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: bool) -> None:
+    fact = next(fact for fact in facts.FACTS if fact.key == key)
+    assert fact.missing(name, f"# Demo\n\n{line}\n") != filled
 
 
 def test_placeholders_of_earlier_templates(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
