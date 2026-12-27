@@ -27,28 +27,19 @@ BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
 # `TODO` alone, or followed by a colon or a parenthesis, at the start of a line, a list item, or a labeled value.
 # Text that only mentions the word, such as "A TODO list app", is not a placeholder.
 PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
-DESCRIBING = re.compile(r"(?i)##\s+(?:project|about|overview|description|introduction)\s*$")
-# Paragraphs that explain AGENTS.md, or point to it as the template's README.md does.
-ABOUT_THE_FILE = re.compile(r"(?i)(?:this (?:file|document)\b|(?:project |agent )?(?:instructions|guidance|guidelines)\b)")
-NOT_PROSE = re.compile(r"Name: `[^`]*`|(?:[-*+]\s+)?\[[^\]]*\]\([^)]*\)")
-# Removes what is not text, and gives every heading the form `# Title` in a block of its own.
-MARKUP = [
-    (re.compile(r"<!--.*?-->", re.DOTALL), ""),
-    (re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.DOTALL | re.MULTILINE), ""),
-    (re.compile(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\)"), ""),
-    (re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.DOTALL | re.IGNORECASE), r"\n# \1\n"),
-    (re.compile(r"<h2\b[^>]*>(.*?)</h2>", re.DOTALL | re.IGNORECASE), r"\n## \1\n"),
-    (re.compile(r"</?[a-zA-Z][^>]*>"), ""),
-    (re.compile(r"^(.*\w.*)\n=+[ \t]*$", re.MULTILINE), r"# \1"),
-    (re.compile(r"^(.*\w.*)\n-{2,}[ \t]*$", re.MULTILINE), r"## \1"),
-    (re.compile(r"^(#{1,6}[ \t].*)$", re.MULTILINE), r"\n\1\n"),
-]
-HEADING = re.compile(r"^#{1,6}\s")
+# Where a description belongs (E-028, item 5). An underlined title or heading counts like one with `#`.
+PROJECT_SECTION = re.compile(r"^## Project[ \t]*$(.*?)(?=^##?[ \t]|\Z)", re.MULTILINE | re.DOTALL)
+FRONT_MATTER = re.compile(r"\A---\n.*?^---$", re.MULTILINE | re.DOTALL)
+README_TITLE = re.compile(r"^#[ \t].*$|^.*\w.*\n=+[ \t]*$|<h1\b(?s:.*?)</h1>", re.MULTILINE)
+README_SECTION = re.compile(r"^##[ \t]|^(?!#|[>*+-]\s).*\w.*\n-{2,}[ \t]*$|<h2\b", re.MULTILINE)
+# The template's own lines there.
+NAME_LINE = re.compile(r"^Name:.*$", re.MULTILINE)
+AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
 
 
 @dataclass(frozen=True)
 class Fact:
-    """One project fact. `filled` finds it in a file; without a pattern, `missing` looks for prose."""
+    """One project fact. `filled` finds it in a file; without a pattern, `missing` looks for a description."""
 
     key: str  # the answer in copier.yml
     option: str
@@ -66,7 +57,7 @@ class Fact:
             return False
         if self.filled:
             return re.search(self.filled, text, re.MULTILINE) is None
-        return not has_description(text)
+        return not has_description(name, text)
 
 
 def command(name: str, label: str, filled: str) -> Fact:
@@ -117,21 +108,18 @@ def placeholders(text: str) -> Iterator[tuple[int, str]]:
             yield number, line.strip()
 
 
-def has_description(text: str) -> bool:
-    """Whether AGENTS.md or README.md describes the project: prose below the title, or in a section such as
-    '## Project'. Badges, code, comments, link lists, and text about the file itself are not a description."""
-    for pattern, replacement in MARKUP:
-        text = pattern.sub(replacement, text)
-    describes = True
-    for block in re.split(r"\n\s*\n", text):
-        block = block.strip()
-        if HEADING.match(block):
-            if block.startswith("## "):
-                describes = DESCRIBING.match(block) is not None
-        elif describes and not ABOUT_THE_FILE.match(block):
-            if any(re.search(r"\w", line) and not NOT_PROSE.fullmatch(line.strip()) for line in block.splitlines()):
-                return True
-    return False
+def has_description(name: str, text: str) -> bool:
+    """Whether the file has any text of its own where the description belongs: under '## Project' in AGENTS.md,
+    and between the title and the first '##' heading in README.md. It does not judge what the text says."""
+    text = "\n".join(text.removeprefix("\ufeff").splitlines())
+    if name == "AGENTS.md":
+        section = PROJECT_SECTION.search(text)
+        text = NAME_LINE.sub("", section[1], count=1) if section else ""
+    else:
+        text = README_SECTION.split(FRONT_MATTER.sub("", text), maxsplit=1)[0]
+        title = README_TITLE.search(text)
+        text = text[title.end() if title else 0:].replace(AGENTS_LINK, "")
+    return re.search(r"\w", text) is not None
 
 
 # Reading answers
