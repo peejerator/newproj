@@ -538,7 +538,8 @@ def test_facts_in_existing_files_are_not_reported(env: Env, capfd: pytest.Captur
               "- Lint: TODO\n\n## Rules\n\n- The user makes every commit.\n")
     repo = make_repo(env, {"README.md": "# App\n\nAn app.\n", "AGENTS.md": agents})
     _, out, _ = run_adopt(env, repo, capfd)
-    assert facts_listed(out) == ["AGENTS.md: run command", "AGENTS.md: areas that always need extra care",
+    assert facts_listed(out) == ["AGENTS.md: run command", "AGENTS.md: who makes commits",
+                                 "AGENTS.md: areas that always need extra care",
                                  "AGENTS.md:11: - Lint: TODO"]
     assert (repo / "AGENTS.md").read_text(encoding="utf-8") == agents
 
@@ -575,3 +576,15 @@ def test_cancelled_questions_write_nothing(env: Env, monkeypatch: pytest.MonkeyP
     assert code == 2
     assert "nothing was written" in err
     assert_nothing_written(repo, before)
+
+
+@pytest.mark.parametrize("license_text, reported", [
+    ((TEMPLATE / "_includes" / "licenses" / "Apache-2.0.txt").read_text(encoding="utf-8"), False),
+    ("MIT License\n\nCopyright (c) Ann\n\nPermission is hereby granted, free of charge, to any person\n", False),
+    ("MIT License\n\nPermission is hereby granted, free of charge, to any person\n", True),
+])
+def test_copyright_holder_applies_to_mit_only(license_text: str, reported: bool, env: Env,
+                                              capfd: pytest.CaptureFixture[str]) -> None:
+    repo = make_repo(env, {"LICENSE": license_text})
+    _, out, _ = run_adopt(env, repo, capfd)
+    assert ("LICENSE: copyright holder" in facts_listed(out)) == reported

@@ -27,8 +27,8 @@ OTHER_STDLIB = {"aifc", "annotationlib", "asynchat", "asyncore", "audioop", "cgi
                 "crypt", "distutils", "imghdr", "imp", "lib2to3", "mailcap", "msilib", "nis", "nntplib",
                 "ossaudiodev", "pipes", "profiling", "smtpd", "sndhdr", "spwd", "sunau", "telnetlib", "uu", "xdrlib"}
 # Import names that something else already uses: pytest ships py.py, the starter has tests/test_main.py, and
-# ruff skips directories with the last three names.
-TAKEN_MODULES = {"py", "test_main", "tests", "build", "dist", "venv"}
+# ruff skips directories with the last four names.
+TAKEN_MODULES = {"py", "test_main", "tests", "build", "dist", "node_modules", "venv"}
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:

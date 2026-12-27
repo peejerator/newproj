@@ -651,18 +651,18 @@ def test_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> 
     edit_file(project / "AGENTS.md", "TODO: describe the project in one paragraph.", "A TODO list app.")
     edit_file(project / "README.md", "TODO: describe the project in one line.", "TODO list app.")
     edit_file(project / "AGENTS.md", "- Test: TODO: add the command, or none.", "- Test: `make test`\n- Build: none")
-    edit_file(project / "AGENTS.md", "\n\n## Where", "\n- The user makes every commit.\n- Payments are formal tier.\n\n## Where")
+    edit_file(project / "AGENTS.md", "\n\n## Where", "\n- Commits: the user makes them.\n- Always formal tier: payments\n\n## Where")
     _, out, checks = run_doctor(project, capfd)
     assert "placeholder [" not in out and "Skipped" not in out
     assert has(checks, "PASS", "No TODO placeholders or skipped items left")
 
 
 @pytest.mark.parametrize("key, name, line, filled", [
-    ("commits", "AGENTS.md", "- Commits are made by the user.", True),
-    ("commits", "AGENTS.md", "- The agent may commit on task branches.", True),
+    ("commits", "AGENTS.md", "- Commits: made by the user.", True),
+    ("commits", "AGENTS.md", "- The user makes every commit.", False),
     ("commits", "AGENTS.md", "- Always formal tier: anything the agent commits", False),
     ("commits", "AGENTS.md", "- Never commit secrets or credentials.", False),
-    ("formal_areas", "AGENTS.md", "- Payments always need extra care.", True),
+    ("formal_areas", "AGENTS.md", "- Run: `make formal-proof`", False),
     ("formal_areas", "AGENTS.md", "- Always formal tier: commit signing", True),
     ("formal_areas", "AGENTS.md", "- Commits: agent, except formal tasks", False),
     ("run_command", "AGENTS.md", "- Run tests: `make test`", False),

@@ -2,10 +2,9 @@ from importlib.metadata import version
 
 import pytest
 
-import {{ package }}
+from {{ package }} import NAME, main
 
 
 def test_main_prints_name_and_version(capsys: pytest.CaptureFixture[str]) -> None:
-    {{ package }}.main()
-    expected = f"{{ '{' }}{{ package }}.NAME} {version({{ package }}.NAME)}\n"
-    assert capsys.readouterr().out == expected
+    main()
+    assert capsys.readouterr().out == f"{NAME} {version(NAME)}\n"

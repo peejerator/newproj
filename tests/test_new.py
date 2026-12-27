@@ -512,7 +512,7 @@ def uv_cache() -> str:
     return subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=True).stdout.strip()
 
 
-@pytest.mark.parametrize("name", ["demo", "json", "lib"])  # json: renamed package; lib: ignored directory
+@pytest.mark.parametrize("name", ["demo", "json", "lib", "version"])  # renamed, ignored, and used in the test
 def test_starter_commands_work(name: str, uv_cache: str, env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     """With the real uv, which needs the network when its cache is empty: every listed command exits 0."""
     for fake in env.bin.glob("uv*"):

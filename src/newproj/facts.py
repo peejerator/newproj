@@ -42,10 +42,13 @@ class Fact:
     files: tuple[str, ...]
     hint: str
     filled: str = ""
+    applies: str = ""  # finds the text without which the file needs no such fact
     none: str = ""  # what the answer `none` means, where it is one
     choices: tuple[tuple[str, str], ...] = ()
 
     def missing(self, name: str, text: str) -> bool:
+        if self.applies and re.search(self.applies, text) is None:
+            return False
         if self.filled:
             return re.search(self.filled, text, re.MULTILINE) is None
         return not has_description(name, text)
@@ -63,26 +66,25 @@ DESCRIPTION = Fact("description", "--description", "description", "One-line desc
 LICENSE = Fact("license", "--license", "license", "License?", (), "", choices=tuple(LICENSES.items()))
 COPYRIGHT_HOLDER = Fact("copyright_holder", "--copyright-holder", "copyright holder",
                         "Copyright holder for the MIT license?", ("LICENSE",),
-                        "Add it below the title of LICENSE: Copyright (c) <holder>", filled=r"^Copyright\b.*\S")
+                        "Add it below the title of LICENSE: Copyright (c) <holder>", filled=r"^\s*Copyright\b.*\S",
+                        applies=r"Permission is hereby granted, free of charge")
 COMMANDS = [
     command("build", "Build", r"build\b"),
     command("test", "Test", r"(?:run\s+)?(?:the\s+)?tests?\b"),
     command("run", "Run", r"run\b(?!\s+(?:the\s+)?tests?\b)"),
     command("lint", "Lint and format", r"(?:lint|format)"),
 ]
+# These two rules are free text, so only their labels count as filled in: other wording cannot be told apart
+# from a line that merely mentions commits or formal tasks.
 COMMITS = Fact("commits", "--commits", "who makes commits",
                "Who makes commits? user: the user makes every commit; agent: the agent commits its own work; "
                "or a rule in your own words.",
-               ("AGENTS.md",), "Add a rule to AGENTS.md, for example: - Commits: the user makes every commit.",
-               filled=rf"(?i){BULLET}(?:commits:[ \t]*\S|(?!always formal tier:)"
-                      r"(?:.*\b(?:user|agent|maintainer|owner)s?\b.*\bcommits?\b"
-                      r"|.*\bcommits?\b.*\b(?:user|agent|maintainer|owner)s?\b))")
+               ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Commits: <who makes them>",
+               filled=rf"(?i){BULLET}commits:[ \t]*\S")
 FORMAL_AREAS = Fact("formal_areas", "--formal-areas", "areas that always need extra care",
                     "Which areas always need extra care (formal tier), for example payments or data migrations?",
-                    ("AGENTS.md",), "Add a rule to AGENTS.md: - Always formal tier: <areas>, or none",
-                    # A rule about commits may mention formal tasks without naming the areas.
-                    filled=rf"(?i){BULLET}(?:always formal tier:[ \t]*\S"
-                           r"|(?!.*\bcommits?\b).*\b(?:formal|extra care)\b)", none="means no area does")
+                    ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Always formal tier: <areas>, or none",
+                    filled=rf"(?i){BULLET}always formal tier:[ \t]*\S", none="means no area does")
 
 FACTS = [DESCRIPTION, LICENSE, COPYRIGHT_HOLDER, *COMMANDS, COMMITS, FORMAL_AREAS]
 LANGUAGES_OPTION = "--language"
