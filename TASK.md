@@ -26,6 +26,7 @@ Decided by the user on 2026-12-26:
 - Only Python gets a working starter now. For other languages, `newproj new` asks for the commands.
 - The Python starter uses uv, pytest, and ruff, with a `src/` package, a small command that prints the project name and version, and one passing test.
 - `newproj new` asks who makes commits and which areas always need extra care (`none` is valid). Conventions come from the starter and are not asked.
+- On this task the agent commits on the task branch, so the implement and review loop can run without stopping. The user approved this change to the contract and to the commit rules in `AGENTS.md` after the task was first committed. The acceptance criteria did not change.
 
 Facts established from the repository on 2026-12-26:
 
@@ -44,7 +45,7 @@ In scope: the questions, the generated project-owned files, a language starter, 
 
 Out of scope: the OMP plugin, `newproj migrate` and `newproj update`, changes to the skills or protocol, reducing the task and handoff files, and editing existing projects.
 
-The user makes every commit.
+The agent commits the implementation, fixes, and review records on the task branch. The user makes every other commit and every push.
 
 ## Acceptance criteria
 
