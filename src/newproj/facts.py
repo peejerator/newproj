@@ -27,8 +27,7 @@ BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
 # `TODO` alone, or followed by a colon or a parenthesis, at the start of a line, a list item, or a labeled value.
 # Text that only mentions the word, such as "A TODO list app", is not a placeholder.
 PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
-# A fenced code block, up to its closing fence or the end of the text.
-FENCED = re.compile(r"^([ \t]*(`{3,}|~{3,})[^`\n]*\n)(.*?)(^[ \t]*\2[`~]*[ \t\r]*$|\Z)", re.MULTILINE | re.DOTALL)
+FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})(.*)")  # opens or closes a code block
 # Where a description belongs (E-028, item 5). An underlined title or heading counts like one with `#`.
 PROJECT_SECTION = re.compile(r"^## Project[ \t]*$(.*?)(?=^##?[ \t]|\Z)", re.MULTILINE | re.DOTALL)
 FRONT_MATTER = re.compile(r"\A---\n.*?^---$", re.MULTILINE | re.DOTALL)
@@ -110,7 +109,18 @@ LANGUAGES_OPTION = "--language"
 def without_code(text: str) -> str:
     """The text with the lines inside fenced code blocks emptied, so that examples are not read as the file's own
     headings, placeholders, or facts. Line numbers and the fences stay."""
-    return FENCED.sub(lambda block: block[1] + "\n" * block[3].count("\n") + block[4], text)
+    lines, fence = [], ""
+    for line in text.splitlines():
+        marker = FENCE.fullmatch(line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+            else:
+                line = ""
+        elif marker and not (marker[1][0] == "`" and "`" in marker[2]):  # else inline code
+            fence = marker[1]
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def placeholders(text: str) -> Iterator[tuple[int, str]]:
@@ -122,8 +132,8 @@ def placeholders(text: str) -> Iterator[tuple[int, str]]:
 
 def has_description(name: str, text: str) -> bool:
     """Whether the file has any text of its own where the description belongs: under '## Project' in AGENTS.md,
-    and between the title and the first '##' heading in README.md. It does not judge what the text says; only blank lines and
-    Markdown rules (`---`) are not text."""
+    and between the title and the first '##' heading in README.md. It does not judge what the text says; only
+    blank lines and Markdown rules (`---`) are not text."""
     text = "\n".join(text.removeprefix("\ufeff").splitlines())
     if name == "AGENTS.md":
         section = PROJECT_SECTION.search(text)

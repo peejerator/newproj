@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import keyword
+import posixpath
 import re
 import sys
 import tomllib
@@ -94,9 +95,11 @@ def package_name(name: str) -> str:
 
 
 def glob_matches(parts: tuple[str, ...], pattern: tuple[str, ...]) -> bool:
-    """Whether the whole path matches, with `**` for any number of directories."""
+    """Whether the whole path matches, with `**` for any number of directories, but at the end for at least one."""
     if not pattern:
         return not parts
+    if pattern == ("**",):
+        return bool(parts)
     if pattern[0] == "**":
         return any(glob_matches(parts[start:], pattern[1:]) for start in range(len(parts) + 1))
     return bool(parts) and fnmatchcase(parts[0], pattern[0]) and glob_matches(parts[1:], pattern[1:])
@@ -104,18 +107,23 @@ def glob_matches(parts: tuple[str, ...], pattern: tuple[str, ...]) -> bool:
 
 def uv_workspace(target: Path) -> Path | None:
     """The directory of the uv workspace that the project would be a member of. There `uv lock` changes the
-    workspace's uv.lock and creates none for the project. Like uv, only the nearest pyproject.toml counts."""
+    workspace's uv.lock and creates none for the project. Like uv, only the nearest pyproject.toml counts. When it
+    is not valid, this finds no workspace, and `uv lock` reports the error."""
     for parent in target.parents:
         file = parent / "pyproject.toml"
         if not file.is_file():
             continue
+        path = target.relative_to(parent).parts
         try:
             workspace = tomllib.loads(file.read_text(encoding="utf-8"))["tool"]["uv"]["workspace"]
-        except (OSError, ValueError, KeyError):
+            members, exclude = ([posixpath.normpath(pattern) for pattern in workspace.get(key, [])]
+                                for key in ("members", "exclude"))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
-        path = target.relative_to(parent).parts
-        member, excluded = (any(glob_matches(path, PurePosixPath(pattern).parts) for pattern in workspace.get(key, []))
-                            for key in ("members", "exclude"))
+        member = any(glob_matches(path, PurePosixPath(pattern).parts) for pattern in members)
+        # In `exclude`, unlike in `members`, uv lets `*` match across directories.
+        excluded = any(glob_matches(path, PurePosixPath(pattern).parts) or fnmatchcase("/".join(path), pattern)
+                       for pattern in exclude)
         return parent if member and not excluded else None
     return None
 

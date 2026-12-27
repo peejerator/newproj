@@ -228,3 +228,20 @@ supported driver is sufficient for these two scenarios.
 D-008's requirement for interactive sessions and prohibition on headless agents,
 only for the issue #40 automated B12/B13 run. Its existing fixtures and manual
 workflow remain unchanged.
+
+## D-010: Development version between releases
+
+Date: 2026-12-27
+Status: Accepted
+
+### Context
+
+The CLI renders the template at the tag of its own version (spec section 20). After v0.1.0 the version stayed `0.1.0`, so a checkout with a changed template silently rendered the old one unless `--template-path` was given.
+
+### Decision
+
+Between releases, `pyproject.toml` has the next version with the suffix `.dev0`, now `0.2.0.dev0`. No such tag is ever created. A release removes the suffix and tags that commit.
+
+### Consequences
+
+Without `--template-path`, `newproj new` and `newproj adopt` from an unreleased checkout stop with an error and write nothing. Development uses `--template-path` as before (E-002).

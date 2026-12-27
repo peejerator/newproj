@@ -544,6 +544,14 @@ def test_facts_in_existing_files_are_not_reported(env: Env, capfd: pytest.Captur
     assert (repo / "AGENTS.md").read_text(encoding="utf-8") == agents
 
 
+def test_long_placeholder_list_hides_no_fact(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    repo = make_repo(env, {"AGENTS.md": "# App\n" + "- TODO: x\n" * 60, "README.md": "# App\n"})
+    _, out, _ = run_adopt(env, repo, capfd)
+    listed = facts_listed(out)
+    assert listed[:8] == [*(f"AGENTS.md: {name}" for name in AGENTS_FACTS), "README.md: description"]
+    assert listed[-1].startswith("... and ")
+
+
 def test_terminal_adoption_adds_no_starter(env: Env, monkeypatch: pytest.MonkeyPatch,
                                            capfd: pytest.CaptureFixture[str]) -> None:
     answers = iter(["python", "todo", "An app.", "MIT", "skip"])

@@ -332,12 +332,14 @@ def project_facts(report: Report, root: Path, values: dict[str, str]) -> None:
     """ERRATA E-028: TODO placeholders, and skipped items the files still lack."""
     ok = True
     for name in facts.FILES:
-        text = read_text(root / name) or ""  # a missing file lacks its skipped items too
-        for number, line in facts.placeholders(text):
+        text = read_text(root / name)
+        for number, line in facts.placeholders(text or ""):
             report.add("WARN", f"{name}:{number} still has a TODO placeholder", [line])
             ok = False
         for fact in facts.FACTS:
-            if name in fact.files and values.get(fact.key) == facts.SKIP and fact.missing(name, text):
+            # A missing file lacks its skipped items too.
+            if (name in fact.files and values.get(fact.key) == facts.SKIP
+                    and (text is None or fact.missing(name, text))):
                 report.add("INFO", f"Skipped item still missing from {name}: {fact.label}", [fact.hint])
                 ok = False
     if ok:

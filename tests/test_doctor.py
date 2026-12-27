@@ -722,14 +722,28 @@ def test_placeholders_in_code_blocks_are_examples(newline: str) -> None:
     assert list(facts.placeholders(text.replace("\n", newline))) == [(4, "TODO: one"), (9, "- Run: TODO")]
 
 
-def test_skipped_item_of_a_missing_file(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("text, lines", [
+    ("```\n```~\nTODO: sample\n```\nTODO: one\n", [5]),
+    ("````\n```\nTODO: sample\n````\nTODO: one\n", [5]),
+    ("```\n~~~\nTODO: sample\n```\nTODO: one\n", [5]),
+    ("```\n``` python\nTODO: sample\n`````\nTODO: one\n", [5]),
+    ("~~~ a`b\nTODO: sample\n~~~\nTODO: one\n", [4]),
+    ("```make```\nTODO: one\n", [2]),
+])
+def test_only_a_matching_fence_ends_a_code_block(text: str, lines: list[int]) -> None:
+    assert [number for number, _ in facts.placeholders(text)] == lines
+
+
+@pytest.mark.parametrize("key, name, label", [("description", "README.md", "description"),
+                                              ("copyright_holder", "LICENSE", "copyright holder")])
+def test_skipped_item_of_a_missing_file(key: str, name: str, label: str, project: Path,
+                                        capfd: pytest.CaptureFixture[str]) -> None:
     answers = project / ".copier-answers.yml"
-    text = re.sub(r"(?m)^description:.*$", "description: skip", answers.read_text(encoding="utf-8"))
-    assert "description: skip" in text
-    answers.write_text(text, encoding="utf-8")
-    (project / "README.md").unlink()
+    text = re.sub(rf"(?m)^{key}:.*\n", "", answers.read_text(encoding="utf-8"))
+    answers.write_text(f"{text}{key}: skip\n", encoding="utf-8")
+    (project / name).unlink(missing_ok=True)
     _, _, checks = run_doctor(project, capfd)
-    assert has(checks, "INFO", "Skipped item still missing from README.md: description")
+    assert has(checks, "INFO", f"Skipped item still missing from {name}: {label}")
 
 
 def test_placeholders_of_earlier_templates(project: Path, capfd: pytest.CaptureFixture[str]) -> None:

@@ -338,15 +338,16 @@ def ask_answers() -> dict[str, object]:
 
 
 def unfilled(root: Path) -> list[str]:
-    """The project facts that AGENTS.md, README.md, and LICENSE still lack, one line per file."""
-    lines = []
+    """The project facts that AGENTS.md, README.md, and LICENSE still lack, one line per file, then their placeholders, so that
+    the limit on the length of the list cuts only placeholders."""
+    lines, placeholders = [], []
     for name in facts.FILES:
         text = doctor.read_text(root / name)
         if text is None:
             continue
         lines += [f"{name}: {fact.label}" for fact in facts.FACTS if name in fact.files and fact.missing(name, text)]
-        lines += [f"{name}:{number}: {line}" for number, line in facts.placeholders(text)]
-    return lines
+        placeholders += [f"{name}:{number}: {line}" for number, line in facts.placeholders(text)]
+    return lines + placeholders
 
 
 def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks: str,

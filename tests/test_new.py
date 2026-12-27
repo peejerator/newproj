@@ -453,6 +453,7 @@ def test_starter_without_uv_writes_nothing(terminal: bool, env: Env, monkeypatch
 
 @pytest.mark.parametrize("members, exclude, member", [
     (["*"], [], True), (["./demo/"], [], True), (["**"], [], True), (["d[a-f]mo"], [], True),
+    (["demo/../demo"], [], True), (["demo/**"], [], False), (["*"], ["demo/**"], True),
     (["*"], ["demo"], False), (["packages/*"], [], False), (["*/*"], [], False),
 ])
 def test_starter_inside_a_uv_workspace(members: list[str], exclude: list[str], member: bool, env: Env,
@@ -462,6 +463,20 @@ def test_starter_inside_a_uv_workspace(members: list[str], exclude: list[str], m
     assert new_bare(env, *python_options()) == (1 if member else 0)
     assert ("would be a member of the uv workspace" in capfd.readouterr().err) == member
     assert (env.work / "demo").exists() != member
+
+
+@pytest.mark.parametrize("text", ["tool = 1", "[tool.uv]\nworkspace = false", "[tool.uv.workspace]\nmembers = 1",
+                                  "[tool.uv.workspace]\nmembers = [1]", "not TOML"])
+def test_invalid_parent_pyproject_is_left_to_uv(text: str, tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")
+    assert new.uv_workspace(tmp_path / "demo") is None
+
+
+def test_uv_workspace_exclude_crosses_directories(tmp_path: Path) -> None:
+    text = "[tool.uv.workspace]\nmembers = ['*/demo']\nexclude = ['b*']\n"
+    (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")
+    assert new.uv_workspace(tmp_path / "a" / "demo") == tmp_path
+    assert new.uv_workspace(tmp_path / "b" / "demo") is None
 
 
 def test_nearest_pyproject_decides_the_uv_workspace(tmp_path: Path) -> None:
