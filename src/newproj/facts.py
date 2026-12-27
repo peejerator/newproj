@@ -27,12 +27,16 @@ BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
 # `TODO` alone, or followed by a colon or a parenthesis, at the start of a line, a list item, or a labeled value.
 # Text that only mentions the word, such as "A TODO list app", is not a placeholder.
 PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
-FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})(.*)")  # opens or closes a code block
+EMPHASIS = re.compile(r"(?<=\S)[*_]+|[*_]+(?=\S)")
+# Opens a code block, possibly in a list item, or closes one.
+FENCE = re.compile(r"((?:[ \t]*(?:[-*+]|\d+[.)])[ \t]+)*[ \t]*)(`{3,}|~{3,})(.*)")
 # Where a description belongs (E-028, item 5). An underlined title or heading counts like one with `#`.
-PROJECT_SECTION = re.compile(r"^## Project[ \t]*$(.*?)(?=^##?[ \t]|\Z)", re.MULTILINE | re.DOTALL)
+UNDERLINED = r"^ {0,3}(?![#\s]|`{3}|~{3}|(?:[>*+-]|\d+[.)])\s).*[^\s=*_-].*\n {0,3}-+[ \t]*$"
+PROJECT_HEADING = re.compile(r"^ {0,3}(?:##[ \t]+Project(?:[ \t]+#+)?|Project[ \t]*\n {0,3}-+)[ \t]*$", re.MULTILINE)
+SECTION = re.compile(rf"^ {{0,3}}##?(?:[ \t]|$)|{UNDERLINED}", re.MULTILINE)
+README_TITLE = re.compile(r"^ {0,3}#(?:[ \t].*)?$|^ {0,3}\S.*\n {0,3}=+[ \t]*$|<h1\b(?s:.*?)</h1>", re.MULTILINE)
+README_SECTION = re.compile(rf"^ {{0,3}}##(?:[ \t]|$)|{UNDERLINED}|<h2\b", re.MULTILINE)
 FRONT_MATTER = re.compile(r"\A---\n.*?^---$", re.MULTILINE | re.DOTALL)
-README_TITLE = re.compile(r"^#[ \t].*$|^.*\S.*\n=+[ \t]*$|<h1\b(?s:.*?)</h1>", re.MULTILINE)
-README_SECTION = re.compile(r"^##[ \t]|^(?!#|[>*+-]\s).*[^\s=*_-].*\n-{2,}[ \t]*$|<h2\b", re.MULTILINE)
 # The template's own lines there.
 NAME_LINE = re.compile(r"^Name:.*$", re.MULTILINE)
 AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
@@ -54,7 +58,7 @@ class Fact:
     choices: tuple[tuple[str, str], ...] = ()
 
     def missing(self, name: str, text: str) -> bool:
-        text = without_code(text)
+        text = "\n".join(plain_lines(text))
         if self.applies and re.search(self.applies, text) is None:
             return False
         if self.filled:
@@ -65,7 +69,7 @@ class Fact:
 def command(name: str, label: str, filled: str) -> Fact:
     return Fact(f"{name}_command", f"--{name}", f"{label.lower()} command", f"{label} command?", ("AGENTS.md",),
                 f"Add it under '## Commands' in AGENTS.md: - {label}: `<command>`, or none",
-                filled=rf"(?i){BULLET}[*_]*(?:{filled})(?:\s+commands?)?(?:\s*\([^)\n]*\))?[*_]*:[*_]*[ \t]*\S",
+                filled=rf"(?i){BULLET}(?:{filled})(?:\s+commands?)?(?:\s*\([^)\n]*\))?:[ \t]*\S",
                 none="says there is none")
 
 
@@ -106,38 +110,54 @@ LANGUAGES_OPTION = "--language"
 # Finding facts in the files
 
 
-def without_code(text: str) -> str:
-    """The text with the lines inside fenced code blocks emptied, so that examples are not read as the file's own
-    headings, placeholders, or facts. Line numbers and the fences stay."""
-    lines, fence = [], ""
-    for line in text.splitlines():
-        marker = FENCE.fullmatch(line)
-        if fence:
-            if marker and marker[1].startswith(fence) and not marker[2].strip():
-                fence = ""
-            else:
-                line = ""
-        elif marker and not (marker[1][0] == "`" and "`" in marker[2]):  # else inline code
-            fence = marker[1]
-        lines.append(line)
-    return "\n".join(lines)
+def width(indent: str) -> int:
+    return len(indent.expandtabs(4))
+
+
+def closes(line: str, indent: int, fence: str) -> bool:
+    marker = FENCE.fullmatch(line)
+    return (marker is not None and not marker[1].strip() and abs(width(marker[1]) - indent) < 4
+            and marker[2].startswith(fence) and not marker[3].strip())
+
+
+def plain_lines(text: str) -> list[str]:
+    """The lines without emphasis (`**Test:**`), and with those inside fenced code blocks emptied, so that examples
+    are not read as the file's own headings, placeholders, or facts."""
+    lines = text.removeprefix("\ufeff").splitlines()
+    start = 0
+    while start < len(lines):
+        marker = FENCE.fullmatch(lines[start])
+        start += 1
+        if marker is None or (marker[2][0] == "`" and "`" in marker[3]):  # the latter is inline code
+            continue
+        indent = width(marker[1])
+        in_item = marker[1].strip()  # then a line outside the list item ends the block too
+        end = next((i for i, line in enumerate(lines[start:], start) if closes(line, indent, marker[2])
+                    or (in_item and line.strip() and width(line[:-len(line.lstrip())]) < indent)), None)
+        if end is None:
+            if indent > 3 and not in_item:  # an indented example of a fence, not a code block that was left open
+                continue
+            end = len(lines)
+        lines[start:end] = [""] * (end - start)
+        start = end + 1 if end < len(lines) and closes(lines[end], indent, marker[2]) else end
+    return [EMPHASIS.sub("", line) for line in lines]
 
 
 def placeholders(text: str) -> Iterator[tuple[int, str]]:
     """Line number and text of every TODO placeholder, including those of earlier template versions."""
-    for number, line in enumerate(without_code(text).splitlines(), 1):
-        if PLACEHOLDER.match(line):
+    for number, (line, plain) in enumerate(zip(text.splitlines(), plain_lines(text)), 1):
+        if PLACEHOLDER.match(plain):
             yield number, line.strip()
 
 
 def has_description(name: str, text: str) -> bool:
-    """Whether the file has any text of its own where the description belongs: under '## Project' in AGENTS.md,
+    """Whether the file, given as its plain lines, has any text of its own where the description belongs: under '## Project' in AGENTS.md,
     and between the title and the first '##' heading in README.md. It does not judge what the text says; only
     blank lines and Markdown rules (`---`) are not text."""
-    text = "\n".join(text.removeprefix("\ufeff").splitlines())
     if name == "AGENTS.md":
-        section = PROJECT_SECTION.search(text)
-        text = NAME_LINE.sub("", section[1], count=1) if section else ""
+        heading = PROJECT_HEADING.search(text)
+        text = SECTION.split(text[heading.end():], maxsplit=1)[0] if heading else ""
+        text = NAME_LINE.sub("", text, count=1)
     else:
         text = README_SECTION.split(FRONT_MATTER.sub("", text), maxsplit=1)[0]
         title = README_TITLE.search(text)
@@ -162,7 +182,7 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
         return word
     if fact is COMMITS and word in ("user", "me", "agent"):
         return "user" if word == "me" else word
-    if PLACEHOLDER.match(answer):
+    if PLACEHOLDER.match(EMPHASIS.sub("", answer)):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
     return answer
 

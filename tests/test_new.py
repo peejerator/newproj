@@ -472,6 +472,26 @@ def test_invalid_parent_pyproject_is_left_to_uv(text: str, tmp_path: Path) -> No
     assert new.uv_workspace(tmp_path / "demo") is None
 
 
+@pytest.mark.parametrize("key, member", [("members", True), ("exclude", False)])
+def test_absolute_uv_workspace_patterns(key: str, member: bool, tmp_path: Path) -> None:
+    root = tmp_path / "r[1]"  # characters of a pattern in the workspace's own path
+    root.mkdir()
+    workspace = {"members": ["*"], "exclude": []} | {key: [(tmp_path / "r[[]1]" / "demo").as_posix()]}
+    text = "[tool.uv.workspace]\n" + "".join(f"{name} = {value}\n" for name, value in workspace.items())
+    (root / "pyproject.toml").write_text(text, encoding="utf-8")
+    assert (new.uv_workspace(root / "demo") == root) == member
+
+
+def test_input_that_ends_lists_the_missing_options(env: Env, monkeypatch: pytest.MonkeyPatch,
+                                                   capfd: pytest.CaptureFixture[str]) -> None:
+    in_terminal(monkeypatch)  # like NUL on Windows: a terminal without any input
+    assert new_bare(env, "--language", "go", "--license", "none") == 1
+    err = capfd.readouterr().err
+    for option in ["--description", "--build", "--test", "--run", "--lint", "--commits", "--formal-areas"]:
+        assert f"\n      {option}\n" in err + "\n"
+    assert not (env.work / "demo").exists()
+
+
 def test_uv_workspace_exclude_crosses_directories(tmp_path: Path) -> None:
     text = "[tool.uv.workspace]\nmembers = ['*/demo']\nexclude = ['b*']\n"
     (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")

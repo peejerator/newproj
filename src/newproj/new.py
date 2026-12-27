@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import keyword
-import posixpath
+import os
 import re
 import sys
 import tomllib
 from fnmatch import fnmatchcase
 from importlib.metadata import version
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePath
 
 from newproj import facts, source
 from newproj.tools import git_config, run, which
@@ -113,16 +114,16 @@ def uv_workspace(target: Path) -> Path | None:
         file = parent / "pyproject.toml"
         if not file.is_file():
             continue
-        path = target.relative_to(parent).parts
+        root = glob.escape(str(parent))
         try:
             workspace = tomllib.loads(file.read_text(encoding="utf-8"))["tool"]["uv"]["workspace"]
-            members, exclude = ([posixpath.normpath(pattern) for pattern in workspace.get(key, [])]
-                                for key in ("members", "exclude"))
+            members, exclude = ([PurePath(root, os.path.normpath(pattern))
+                                 for pattern in workspace.get(key, [])] for key in ("members", "exclude"))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
-        member = any(glob_matches(path, PurePosixPath(pattern).parts) for pattern in members)
+        member = any(glob_matches(target.parts, pattern.parts) for pattern in members)
         # In `exclude`, unlike in `members`, uv lets `*` match across directories.
-        excluded = any(glob_matches(path, PurePosixPath(pattern).parts) or fnmatchcase("/".join(path), pattern)
+        excluded = any(glob_matches(target.parts, pattern.parts) or fnmatchcase(target.as_posix(), pattern.as_posix())
                        for pattern in exclude)
         return parent if member and not excluded else None
     return None
@@ -243,6 +244,15 @@ def fail(problems: list[str]) -> int:
     return 1
 
 
+def unanswered(args: argparse.Namespace) -> list[str]:
+    """The problem that questions without an option cannot be asked, if there are any."""
+    missing = facts.missing_options(args)
+    if not missing:
+        return []
+    return ["stdin is not a terminal or has ended, so these options are required (text options also take skip or todo):"
+            + "".join(f"\n      {option}" for option in missing)]
+
+
 def main(args: argparse.Namespace) -> int:
     target = Path.cwd() / args.name
     problems, owner = preflight(args, target)
@@ -251,11 +261,7 @@ def main(args: argparse.Namespace) -> int:
     if "languages" in answers:
         problems += starter_problems(target, answers["languages"])
     if not facts.interactive():
-        missing = facts.missing_options(args)
-        if missing:
-            problems.append("stdin is not a terminal, so these options are required "
-                            "(text options also take skip or todo):"
-                            + "".join(f"\n      {option}" for option in missing))
+        problems += unanswered(args)
     if problems:
         return fail(problems)
     try:
@@ -270,7 +276,10 @@ def main(args: argparse.Namespace) -> int:
             return fail(problems)
         starter = facts.STARTER_LANGUAGE in answers["languages"]
         facts.ask(answers, facts.asked(answers["languages"]))
-    except (KeyboardInterrupt, EOFError):
+    except EOFError:  # Windows reports the empty device NUL as a terminal.
+        print()
+        return fail(unanswered(args))
+    except KeyboardInterrupt:
         print("\nnewproj new: cancelled; nothing was written", file=sys.stderr)
         return 130
     data = {"project_name": args.name, "starter": starter, **answers}
