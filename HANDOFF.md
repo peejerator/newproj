@@ -30,7 +30,7 @@ complete
 
 ## Validation
 
-- PASS | uv run pytest | 910 passed, 1 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
+- PASS | uv run pytest, with a space in the temporary path | 930 passed, 9 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
 - PASS | newproj new word-count in a pseudo-terminal with Python, then every command its AGENTS.md lists | all exit 0, working tree clean after them, covers AC-1 and AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | git diff 12712faf -- docs/spec.md | empty, covers AC-9 | Linux | implementer
 - PASS | newproj new with 17 names special to uv, ruff, or the starter (foo-stubs, version, app, node-modules, ...), then the listed commands | all exit 0, covers AC-4 | Linux, uv 0.13.1 | implementer
@@ -100,6 +100,8 @@ Findings:
 - Decided by the user on 2026-12-27: commands are recognized only by their labels (`- Run: ...`), so `- Run the app: ...` stays listed (E-028, item 5).
 - Decided by the user on 2026-12-27: the version is `0.2.0.dev0` until the user releases `0.2.0` (D-010). Without `--template-path` this checkout stops with an error, as intended.
 - Decided by the user on 2026-12-27: every TODO placeholder is reported, also in code examples. Accepted consequence: an occasional unnecessary WARN, which never makes doctor fail (E-028, item 5).
+- Rejected review finding (review at 1ae4617, finding 1): answers such as `&nbsp;` or `[](https://example.invalid)` are accepted. They are explicit answers the user typed, not blanks or skips, and the user decided that any text counts and that its content is not judged (E-028, item 5). Refusing them would need an HTML and Markdown renderer.
+- Known limitation: printed commands are quoted for POSIX shells, and for PowerShell on Windows. In cmd.exe a path containing the name of a set variable between percent signs is expanded; cmd.exe has no quoting for that.
 
 ## Relevant decisions
 

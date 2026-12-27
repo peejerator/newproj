@@ -24,10 +24,13 @@ LANGUAGES = {"python": "Python", "js-ts": "JavaScript/TypeScript", "c-cpp": "C/C
 LICENSES = {"none": "None", "MIT": "MIT", "Apache-2.0": "Apache-2.0"}
 
 BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
-# `TODO` alone, or followed by a colon or a parenthesis, at the start of a line or of a labeled value, after any
-# markup. Code examples count too (E-028, item 5). Text that only mentions the word, such as "A TODO list app" or
-# `TODO` in backticks, is not a placeholder.
-PLACEHOLDER = re.compile(r"(?:[^\w`]|\d)*(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?TODO(?:\s*[:(]|[^\w`]*$)")
+# `TODO:` or `TODO(name):` anywhere in a line, and `TODO`, alone or followed by a parenthesis, as a whole line or
+# labeled value, after any markup. Code examples count too (E-028, item 5). Text that only mentions the word, such
+# as "A TODO list app" or `TODO:` in backticks, is not a placeholder.
+PLACEHOLDER = re.compile(r"(?<![\w`])TODO(?:\([^)]*\))?\s*:"
+                         r"|^(?:\[[xX]\]|</?[a-zA-Z][^>]*>|[^\w`]|\d)*(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?"
+                         r"TODO(?:\s*\(|(?:</?[a-zA-Z][^>]*>|[^\w`])*$)")
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 EMPHASIS = re.compile(r"(?<=\S)[*_]+|[*_]+(?=\S)")
 # Where a description belongs (E-028, item 5). An underlined title or heading counts like one with `#`.
 UNDERLINED = r"^ {0,3}(?![#\s]|(?:[>*+-]|\d+[.)])\s).*[^\s=*_-].*\n {0,3}-+[ \t]*$"
@@ -63,7 +66,7 @@ class Fact:
     choices: tuple[tuple[str, str], ...] = ()
 
     def missing(self, name: str, text: str) -> bool:
-        text = plain(text)
+        text = COMMENT.sub("", plain(text))
         if self.applies and re.search(self.applies, text) is None:
             return False
         if self.filled:
@@ -123,14 +126,14 @@ def plain(text: str) -> str:
 def placeholders(text: str) -> Iterator[tuple[int, str]]:
     """Line number and text of every TODO placeholder, including those of earlier template versions."""
     for number, (line, bare) in enumerate(zip(text.splitlines(), plain(text).split("\n")), 1):
-        if PLACEHOLDER.match(bare):
+        if PLACEHOLDER.search(bare):
             yield number, line.strip()
 
 
 def has_description(name: str, text: str) -> bool:
-    """Whether the file, given as `plain` text, has any text of its own where the description belongs: under '## Project' in AGENTS.md,
+    """Whether the file, given as `plain` text without comments, has any text of its own where the description belongs: under '## Project' in AGENTS.md,
     and between the title and the first '##' heading in README.md. It does not judge what the text says; only
-    blank lines and Markdown rules (`---`) are not text."""
+    blank lines, comments, and Markdown rules (`---`) are not text."""
     if name == "AGENTS.md":
         heading = PROJECT_HEADING.search(text)
         text = SECTION.split(text[heading.end():], maxsplit=1)[0] if heading else ""
@@ -163,7 +166,7 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
         raise ValueError("this has no text")
     if fact is DESCRIPTION and BLOCK_SYNTAX.match(answer):
         raise ValueError("start with plain text, not with a heading, a code block, HTML, or a link definition")
-    if PLACEHOLDER.match(EMPHASIS.sub("", answer)):
+    if PLACEHOLDER.search(EMPHASIS.sub("", answer)):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
     return answer
 

@@ -99,7 +99,7 @@ def test_new_remote_failure(env: Env, capfd: pytest.CaptureFixture[str]) -> None
     assert_committed(project)
     err = capfd.readouterr().err
     assert "is complete and committed" in err
-    assert f"cd {project}" in err
+    assert f"cd {new.shown(project)}" in err
     assert "gh repo create fake-user/demo --private --source . --remote origin --push" in err
     assert "git remote set-head origin --auto" in err
     # The project is usable: doctor finds nothing wrong with it.
@@ -507,6 +507,14 @@ def test_accepted_descriptions_are_recognized(answer: str) -> None:
     assert not facts.DESCRIPTION.missing("AGENTS.md", f"# demo\n\n## Project\n\nName: `demo`\n\n{answer}\n")
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell")
+@pytest.mark.parametrize("name", ["plain", "a b", "a&b", "a$HOME", "a'$b", "a`b", "a(b)", "a%USERNAME%"])
+def test_printed_paths_survive_powershell(name: str) -> None:
+    line = f"Write-Output {new.quoted(name)}"
+    done = subprocess.run(["powershell", "-NoProfile", "-Command", line], capture_output=True, text=True)
+    assert done.stdout.strip() == name
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell")
 @pytest.mark.parametrize("name", ["plain", "a b", "a&b", "a;b", "a$HOME", "a'b", 'a"b', "a`b", "a(b)", "a\\b", "a*b", "a!b"])
 def test_printed_paths_survive_the_shell(name: str) -> None:
@@ -540,7 +548,7 @@ def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFi
     out, err = capfd.readouterr()
     assert last_block(out) == ["Skipped, left out:", "  who makes commits (AGENTS.md)"]
     steps = [line.strip() for line in err.split("finish with:")[1].strip().splitlines()]
-    assert steps[:2] == [f"cd {project}", "uv lock"]
+    assert steps[:2] == [f"cd {new.shown(project)}", "uv lock"]
     assert steps[-2:] == ["gh repo create fake-user/demo --private --source . --remote origin --push",
                           "git remote set-head origin --auto"]
     # The printed Git steps finish the project.

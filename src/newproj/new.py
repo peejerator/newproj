@@ -48,10 +48,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def quoted(text: str) -> str:
-    """The text as one argument of a command to paste into a shell."""
-    if re.fullmatch(r"[\w@%+=:,./~-]+" if os.name != "nt" else r"[\w@+=:./\\~-]+", text):
+    """The text as one argument of a command to paste into a POSIX shell, or PowerShell on Windows."""
+    windows = os.name == "nt"
+    if re.fullmatch(r"[\w@+=:./\\~-]+" if windows else r"[\w@%+=:,./~-]+", text):
         return text
-    if os.name != "nt" and re.search(r'["$`\\!]', text):
+    if windows and re.search(r"[$`]", text):
+        return "'" + text.replace("'", "''") + "'"
+    if not windows and re.search(r'["$`\\!]', text):
         return shlex.quote(text)
     return f'"{text}"'
 

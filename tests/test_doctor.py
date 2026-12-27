@@ -678,6 +678,9 @@ def test_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> 
     ("test_command", "AGENTS.md", "- **Test:** `make test`", True),
     ("commits", "AGENTS.md", "- **Commits:** the user makes them.", True),
     ("commits", "AGENTS.md", "- **Commits**:", False),
+    ("commits", "AGENTS.md", "- Commits: <!-- decide who commits -->", False),
+    ("run_command", "AGENTS.md", "- Run: <!-- later -->", False),
+    ("run_command", "AGENTS.md", "- Run: `make run` <!-- or docker -->", True),
 ])
 def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: bool) -> None:
     fact = next(fact for fact in facts.FACTS if fact.key == key)
@@ -714,6 +717,7 @@ def test_description_in_agents_file(text: str, described: bool, newline: str) ->
     ("---\n\n## Install\n\nUse make.\n", False),
     ("Install\n-------\n\nUse make.\n", False),
     ("  ## Install\n\nUse make.\n", False),
+    ("<!-- badges\n\nhere -->\n", False),
     ("  Install\n  ---\n\nUse make.\n", False),
     ("## About\n\nCounts words.\n", False),
 ])
@@ -727,14 +731,15 @@ def test_description_in_readme(title: str, text: str, described: bool, newline: 
 @pytest.mark.parametrize("line", [
     "**TODO:** describe the project.", "- **Run:** TODO: add the command.", "- __Run__: *TODO*", "* TODO: x",
     "> - Test: TODO", "> TODO: x", "- [ ] TODO: x", "## TODO", "<!-- TODO: x -->", "<!-- TODO -->", "# TODO(ann): x",
-    "// TODO: x", "2. TODO", "TODO.",
+    "// TODO: x", "2. TODO", "TODO.", "- [x] TODO: x", "- [x] TODO", "<strong>TODO: x</strong>", "<b>TODO</b>",
+    "- Run: make  # TODO(ann): x", "- Lint: TODO (remove if not applicable)",
 ])
 def test_markup_does_not_hide_a_placeholder(line: str) -> None:
     assert list(facts.placeholders(f"{line}\n")) == [(1, line)]
 
 
 @pytest.mark.parametrize("line", ["A TODO list app.", "- Finds `TODO` comments", "`TODO:` marks a gap", "- TODOS: x",
-                                  "- TODO_FILE: x", "Keep it as a TODO"])
+                                  "- TODO_FILE: x", "Keep it as a TODO", "Syncs TODO (org-mode) files"])
 def test_a_mention_is_not_a_placeholder(line: str) -> None:
     assert list(facts.placeholders(f"{line}\n")) == []
 
