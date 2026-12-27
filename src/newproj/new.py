@@ -6,8 +6,10 @@ import argparse
 import keyword
 import re
 import sys
+import tomllib
+from fnmatch import fnmatchcase
 from importlib.metadata import version
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from newproj import facts, source
 from newproj.tools import git_config, run, which
@@ -19,8 +21,9 @@ LOCK = ["uv", "lock"]
 # The starter's development tools and everything they depend on: a project with one of these names could not
 # be locked.
 STARTER_PACKAGES = {"colorama", "iniconfig", "packaging", "pluggy", "pygments", "pytest", "ruff"}
-# Command names the starter's command cannot have: uv reserves Python's, and pygments installs pygmentize.
-RESERVED_COMMAND = re.compile(r"python\d*w?|pygmentize")
+# Command names the starter's command cannot have: uv reserves Python's, pygments installs pygmentize, and the
+# virtual environment has its own activate and deactivate scripts.
+RESERVED_COMMAND = re.compile(r"python\d*w?|pygmentize|activate|deactivate")
 # Standard library modules that only some Python versions from 3.11 on have. The project may run on another
 # version than newproj, so sys.stdlib_module_names is not enough.
 OTHER_STDLIB = {"aifc", "annotationlib", "asynchat", "asyncore", "audioop", "cgi", "cgitb", "chunk", "compression",
@@ -90,10 +93,38 @@ def package_name(name: str) -> str:
     return package
 
 
-def starter_problems(name: str, languages: list[str]) -> list[str]:
+def glob_matches(parts: tuple[str, ...], pattern: tuple[str, ...]) -> bool:
+    """Whether the whole path matches, with `**` for any number of directories."""
+    if not pattern:
+        return not parts
+    if pattern[0] == "**":
+        return any(glob_matches(parts[start:], pattern[1:]) for start in range(len(parts) + 1))
+    return bool(parts) and fnmatchcase(parts[0], pattern[0]) and glob_matches(parts[1:], pattern[1:])
+
+
+def uv_workspace(target: Path) -> Path | None:
+    """The directory of the uv workspace that the project would be a member of. There `uv lock` changes the
+    workspace's uv.lock and creates none for the project. Like uv, only the nearest pyproject.toml counts."""
+    for parent in target.parents:
+        file = parent / "pyproject.toml"
+        if not file.is_file():
+            continue
+        try:
+            workspace = tomllib.loads(file.read_text(encoding="utf-8"))["tool"]["uv"]["workspace"]
+        except (OSError, ValueError, KeyError):
+            return None
+        path = target.relative_to(parent).parts
+        member, excluded = (any(glob_matches(path, PurePosixPath(pattern).parts) for pattern in workspace.get(key, []))
+                            for key in ("members", "exclude"))
+        return parent if member and not excluded else None
+    return None
+
+
+def starter_problems(target: Path, languages: list[str]) -> list[str]:
     """Problems that stop the Python starter (ERRATA E-028) before anything is written."""
     if facts.STARTER_LANGUAGE not in languages:
         return []
+    name = target.name
     problems = []
     if which("uv") is None:
         problems.append("uv is not installed or not on PATH; the Python starter needs it (spec section 21)")
@@ -101,6 +132,11 @@ def starter_problems(name: str, languages: list[str]) -> list[str]:
         problems.append(f"the Python starter uses a package named {name}; choose another project name")
     if RESERVED_COMMAND.fullmatch(name):
         problems.append(f"the Python starter cannot add a command named {name}; choose another project name")
+    workspace = uv_workspace(target)
+    if workspace is not None:
+        problems.append(f"{shown(target)} would be a member of the uv workspace in {shown(workspace)} and could not have "
+                        f"its own uv.lock; use another directory, or add {target.relative_to(workspace).as_posix()} to "
+                        "exclude under [tool.uv.workspace] there")
     return problems
 
 
@@ -205,7 +241,7 @@ def main(args: argparse.Namespace) -> int:
     answers, invalid = facts.from_options(args)
     problems += invalid + facts.conflicts(args, answers)
     if "languages" in answers:
-        problems += starter_problems(args.name, answers["languages"])
+        problems += starter_problems(target, answers["languages"])
     if not facts.interactive():
         missing = facts.missing_options(args)
         if missing:
@@ -217,7 +253,7 @@ def main(args: argparse.Namespace) -> int:
     try:
         if "languages" not in answers:
             answers["languages"] = facts.ask_languages()
-            problems = starter_problems(args.name, answers["languages"])
+            problems = starter_problems(target, answers["languages"])
             if problems:
                 return fail(problems)
         facts.ask(answers, [facts.LICENSE])

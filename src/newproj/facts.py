@@ -27,11 +27,13 @@ BULLET = r"^\s*(?:[-*+]|\d+[.)])\s+"
 # `TODO` alone, or followed by a colon or a parenthesis, at the start of a line, a list item, or a labeled value.
 # Text that only mentions the word, such as "A TODO list app", is not a placeholder.
 PLACEHOLDER = re.compile(rf"^\s*(?:{BULLET[1:]})?(?:[^:`]+:\s+|Copyright \(c\)\s+)?TODO\s*(?:[:(]|$)")
+# A fenced code block, up to its closing fence or the end of the text.
+FENCED = re.compile(r"^([ \t]*(`{3,}|~{3,})[^`\n]*\n)(.*?)(^[ \t]*\2[`~]*[ \t\r]*$|\Z)", re.MULTILINE | re.DOTALL)
 # Where a description belongs (E-028, item 5). An underlined title or heading counts like one with `#`.
 PROJECT_SECTION = re.compile(r"^## Project[ \t]*$(.*?)(?=^##?[ \t]|\Z)", re.MULTILINE | re.DOTALL)
 FRONT_MATTER = re.compile(r"\A---\n.*?^---$", re.MULTILINE | re.DOTALL)
-README_TITLE = re.compile(r"^#[ \t].*$|^.*\w.*\n=+[ \t]*$|<h1\b(?s:.*?)</h1>", re.MULTILINE)
-README_SECTION = re.compile(r"^##[ \t]|^(?!#|[>*+-]\s).*\w.*\n-{2,}[ \t]*$|<h2\b", re.MULTILINE)
+README_TITLE = re.compile(r"^#[ \t].*$|^.*\S.*\n=+[ \t]*$|<h1\b(?s:.*?)</h1>", re.MULTILINE)
+README_SECTION = re.compile(r"^##[ \t]|^(?!#|[>*+-]\s).*[^\s=*_-].*\n-{2,}[ \t]*$|<h2\b", re.MULTILINE)
 # The template's own lines there.
 NAME_LINE = re.compile(r"^Name:.*$", re.MULTILINE)
 AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
@@ -53,6 +55,7 @@ class Fact:
     choices: tuple[tuple[str, str], ...] = ()
 
     def missing(self, name: str, text: str) -> bool:
+        text = without_code(text)
         if self.applies and re.search(self.applies, text) is None:
             return False
         if self.filled:
@@ -73,7 +76,10 @@ DESCRIPTION = Fact("description", "--description", "description", "One-line desc
 LICENSE = Fact("license", "--license", "license", "License?", (), "", choices=tuple(LICENSES.items()))
 COPYRIGHT_HOLDER = Fact("copyright_holder", "--copyright-holder", "copyright holder",
                         "Copyright holder for the MIT license?", ("LICENSE",),
-                        "Add it below the title of LICENSE: Copyright (c) <holder>", filled=r"^\s*(?:Copyright\b|\(c\)|©).*\S",
+                        "Add it below the title of LICENSE: Copyright (c) <holder>",
+                        # Something after the word, the sign, and the years, other than a blank such as [fullname].
+                        filled=r"^[ \t]*(?:Copyright\b|\([cC]\)|©)(?:[ \t]|\([cC]\)|©|[\d,:\u2013-])*"
+                               r"[^\s\d,:()©\u2013\[<-]",
                         # The condition only MIT has in these words, and which refers to the line.
                         applies=r"above\s+copyright\s+notice\s+and\s+this\s+permission\s+notice\s+shall\s+be")
 COMMANDS = [
@@ -101,16 +107,23 @@ LANGUAGES_OPTION = "--language"
 # Finding facts in the files
 
 
+def without_code(text: str) -> str:
+    """The text with the lines inside fenced code blocks emptied, so that examples are not read as the file's own
+    headings, placeholders, or facts. Line numbers and the fences stay."""
+    return FENCED.sub(lambda block: block[1] + "\n" * block[3].count("\n") + block[4], text)
+
+
 def placeholders(text: str) -> Iterator[tuple[int, str]]:
     """Line number and text of every TODO placeholder, including those of earlier template versions."""
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(without_code(text).splitlines(), 1):
         if PLACEHOLDER.match(line):
             yield number, line.strip()
 
 
 def has_description(name: str, text: str) -> bool:
     """Whether the file has any text of its own where the description belongs: under '## Project' in AGENTS.md,
-    and between the title and the first '##' heading in README.md. It does not judge what the text says."""
+    and between the title and the first '##' heading in README.md. It does not judge what the text says; only blank lines and
+    Markdown rules (`---`) are not text."""
     text = "\n".join(text.removeprefix("\ufeff").splitlines())
     if name == "AGENTS.md":
         section = PROJECT_SECTION.search(text)
@@ -119,7 +132,7 @@ def has_description(name: str, text: str) -> bool:
         text = README_SECTION.split(FRONT_MATTER.sub("", text), maxsplit=1)[0]
         title = README_TITLE.search(text)
         text = text[title.end() if title else 0:].replace(AGENTS_LINK, "")
-    return re.search(r"\w", text) is not None
+    return re.search(r"[^\s=*_-]", text) is not None
 
 
 # Reading answers

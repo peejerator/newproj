@@ -591,6 +591,10 @@ BOOST = ("Boost Software License - Version 1.0 - August 17th, 2003\n\nPermission
     (BOOST, False),
     (f"MIT License\n\nCopyright (c) Ann\n\n{MIT_TERMS}", False),
     (f"MIT License\n\n{MIT_TERMS}", True),
+    *((f"MIT License\n\n{line}\n\n{MIT_TERMS}", True) for line in [
+        "Copyright (c)", "Copyright", "Copyright (c) 2024", "Copyright (c) 2020-2024", "Copyright (c) [year] [fullname]"]),
+    *((f"MIT License\n\n{line}\n\n{MIT_TERMS}", False) for line in [
+        "Copyright (C) 2020-2024, Ann", "Copyright \N{COPYRIGHT SIGN} 2024 Ann", "\N{COPYRIGHT SIGN} Ann", "(c) 2024 Ann"]),
 ])
 def test_copyright_holder_applies_to_mit_only(license_text: str, reported: bool, env: Env,
                                               capfd: pytest.CaptureFixture[str]) -> None:

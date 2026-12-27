@@ -685,13 +685,15 @@ def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: 
     ("## Project\n\nGuidelines for the Acme design system.\n\n## Commands\n", True),
     ("## Project\n\n### Purpose\n\nCounts words.\n", True),
     ("## Project\n\nName: `demo`\n\n## Commands\n\n- Test: `make test`\n", False),
+    ("## Project\n\n\U0001f680\n", True),
+    ("```\n## Project\n\nCounts words.\n```\n", False),
     ("Counts words.\n\n## Commands\n", False),
     ("## Project Overview\n\nCounts words.\n", False),
 ])
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
 def test_description_in_agents_file(text: str, described: bool, newline: str) -> None:
     text = f"# demo\n\nProject instructions for AI agents.\n\n{text}"
-    assert facts.has_description("AGENTS.md", text.replace("\n", newline)) == described
+    assert facts.DESCRIPTION.missing("AGENTS.md", text.replace("\n", newline)) != described
 
 
 @pytest.mark.parametrize("text, described", [
@@ -701,6 +703,8 @@ def test_description_in_agents_file(text: str, described: bool, newline: str) ->
     ("[![CI][ci-badge]][ci-url]\n", True),  # any text counts, by the user's decision
     (f"{facts.AGENTS_LINK}\n", False),
     (f"Counts words.\n\n{facts.AGENTS_LINK}\n", True),
+    ("\U0001f680\n", True),
+    ("```\n# install\n```\n", True),
     ("---\n\n## Install\n\nUse make.\n", False),
     ("Install\n-------\n\nUse make.\n", False),
     ("## About\n\nCounts words.\n", False),
@@ -709,7 +713,23 @@ def test_description_in_agents_file(text: str, described: bool, newline: str) ->
                                    "---\ntitle: App\n---\n\n# App"])
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
 def test_description_in_readme(title: str, text: str, described: bool, newline: str) -> None:
-    assert facts.has_description("README.md", f"{title}\n\n{text}".replace("\n", newline)) == described
+    assert facts.DESCRIPTION.missing("README.md", f"{title}\n\n{text}".replace("\n", newline)) != described
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_placeholders_in_code_blocks_are_examples(newline: str) -> None:
+    text = "```md\nTODO: call Alex\n```\nTODO: one\n~~~~\n~~~\nTODO\n~~~~\n- Run: TODO\n```\nTODO: unclosed\n"
+    assert list(facts.placeholders(text.replace("\n", newline))) == [(4, "TODO: one"), (9, "- Run: TODO")]
+
+
+def test_skipped_item_of_a_missing_file(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    answers = project / ".copier-answers.yml"
+    text = re.sub(r"(?m)^description:.*$", "description: skip", answers.read_text(encoding="utf-8"))
+    assert "description: skip" in text
+    answers.write_text(text, encoding="utf-8")
+    (project / "README.md").unlink()
+    _, _, checks = run_doctor(project, capfd)
+    assert has(checks, "INFO", "Skipped item still missing from README.md: description")
 
 
 def test_placeholders_of_earlier_templates(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
