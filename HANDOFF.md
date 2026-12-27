@@ -72,40 +72,49 @@ complete
 - FAIL | newproj adopt with --template-path on clean repositories and when cancelled after agreeing to git init | existing files preserved, no starter or TODO written, bare MIT holder reported; 45 existing TODOs hid a missing README description, and cancellation said nothing was written despite .git remaining | Linux | reviewer
 - PASS | git diff --check 12712faf...HEAD; git diff --name-only 12712faf...HEAD on protected paths | no whitespace errors or changes to the spec, decisions, skills, protocol, or state.py; E-028 is append-only | Git, Linux | reviewer
 - NOT RUN | Linux, macOS, and Windows CI on c3bf479; live GitHub publication | environment: no CI results verified on this snapshot; local origin/new-no-blanks points at 514ddec; only Linux available; publication deliberately not attempted | local Git and GitHub Actions | reviewer
+- PASS | uv run pytest | 836 passed, 1 skipped, 1 expected Copier dirty-template warning (AC-10) | Linux, Python 3.14.8, uv 0.13.1, isolated clone of dffde6a | reviewer
+- PASS | Create word-count and go-game with newproj new in pseudo-terminals; run all five Python AGENTS.md commands | empty answers retried, TODO and skip summaries matched, Go accepted none and both rules; all Python commands exited 0, name/version printed, starter and lockfile in HEAD, tree clean (AC-1, AC-3, AC-4, AC-5, AC-11) | Linux, uv 0.13.1 | reviewer
+- PASS | newproj new with pipe input and no fact options; newproj new without uv; newproj new with UV_OFFLINE=1 and an empty uv cache | listed all missing options; no target created in the first two cases; failed lock left no commit and its printed recovery commands worked (AC-4, AC-6) | Linux, uv 0.13.1 | reviewer
+- PASS | newproj new and newproj adopt without --template-path, using an isolated clone with no development-version tag | stopped without rendering the old template or modifying the existing Git target, as specified by D-010 | Linux, local Git cache | reviewer
+- FAIL | newproj new with an absolute uv workspace member; compare real uv lock against the preflight with an absolute exclude | parent lock changed without a child lock or commit; absolute exclusion was ignored by the preflight (AC-4) | Linux, uv 0.13.1 | reviewer
+- FAIL | newproj new with --description '**TODO:** describe the project.'; newproj doctor on that project, a baseline render, a skipped MIT holder with LICENSE deleted, and README heading and fence examples | formatted TODO silently committed and missed; seven legacy WARNs and deleted LICENSE INFO correct; indented Markdown examples caused missed WARN or INFO (AC-2, AC-3, AC-7) | Linux, baseline 12712faf and HEAD dffde6a | reviewer
+- FAIL | newproj adopt with an existing starter-like source tree and bare MIT holder, with indented README headings and emphasized command labels, and with prompt cancellation after git init | normal adoption preserved tracked files, reported the holder and added no starter; styled inputs suppressed missing facts and cancellation left .git (AC-8) | Linux | reviewer
+- PASS | git diff --check 12712faf2f4a3952f5b90f226dbc307b8fab26c8...HEAD; inspect protected path diff | no whitespace errors or changes to the frozen spec, skills, protocol, or state.py; decisions and errata append only (AC-9) | Git, Linux | reviewer
+- NOT RUN | Linux, macOS, and Windows CI on dffde6a; live GitHub publication | environment: no CI result for this local snapshot, origin/new-no-blanks points at 514ddec, only Linux available; publication deliberately not attempted | local Git and GitHub Actions | reviewer
 
 ## Review
 
 Outcome: FAIL
 Reviewer: OMP/gpt-6.2-sol, 2026-12-27
-Reviewed at: c3bf4792e5fe478526a6e5db5f6649e122a02b73
+Reviewed at: dffde6a3aaf61d70e6aba847df55f23c79d02533
 Contract: 24a1809dd3f52d76b1f345d9ae4c5aa195fcbcc4
 Working tree clean at review: yes
 Baseline: base-commit diff
 Artifact coverage: complete
 Validation provenance: reviewer-executed
 
-- AC-1: VERIFIED | Python/MIT terminal run retried empty answers for both choices and all text facts; Go terminal run and `test_terminal_asks_for_every_fact` covered the four non-Python commands and their skip/TODO hints.
-- AC-2: UNSATISFIED | Current templates pass the answer/skip/TODO render tests, but the default template at this commit adds legacy placeholders and a fill-in instruction without any `todo` answers.
-- AC-3: UNSATISFIED | With the working-tree template, mixed answers produce separate, correctly labeled summary lists with file names. Without the override, Go reports nothing left to fill in even though the committed files contain legacy placeholders and omit supplied facts.
-- AC-4: UNSATISFIED | With the working-tree template in a standalone project, all five listed commands passed, the run printed `word-count 0.1.0`, and the initial commit included `uv.lock`. Missing uv and failed lock recovery passed. Default tag creation has no starter; some workspace patterns still misroute or prevent creation.
-- AC-5: VERIFIED | Go terminal creation asked all four command questions, accepted `none`, and correctly rendered it with the working-tree template.
-- AC-6: VERIFIED | Without a terminal and options, the command listed all the required and conditional options, exited 1, and did not create a project. Passing CLI option tests cover explicit answers, skips and TODOs.
-- AC-7: UNSATISFIED | Baseline render gave seven correctly numbered WARNs and filling skipped items cleared INFO. A deleted MIT LICENSE hides the skipped holder, and mixed-character pseudo-closers cause false WARNs for fenced examples.
-- AC-8: UNSATISFIED | Working-tree adoption preserved the existing manifest, README and license, reported a bare MIT copyright line, and added no starter. Default adoption writes old placeholders, and the report can omit missing facts after 40 entries.
-- AC-9: VERIFIED | Append-only E-028 describes all five requested sections; the frozen spec and other protected paths have no diff.
-- AC-10: VERIFIED | `uv run pytest`: 819 passed, 1 skipped. The suite exercises AC-1 to AC-8 and AC-11, but does not catch the default version mismatch or the edge cases below.
-- AC-11: UNSATISFIED | Both rules were prompted and correctly rendered with `--template-path`; `none` adds no line and is not skipped in that path. Default Go creation ignores both answers and writes the legacy formal-tier placeholder.
+- AC-1: VERIFIED | Real Python/MIT and Go/none terminal sessions covered both choices, all text facts and their hints, and a retry after each empty answer.
+- AC-2: UNSATISFIED | Render matrix passed for ordinary answers, skips and TODOs; an accepted bold Markdown TODO answer generated placeholders without an explicit `todo` answer.
+- AC-3: UNSATISFIED | Ordinary skip/TODO combinations rendered in place and the last lines listed both with files. A formatted description TODO was committed in both files while the summary said nothing was left.
+- AC-4: UNSATISFIED | Standalone Python terminal creation committed the starter and `uv.lock`; all five commands passed and run printed `word-count 0.1.0`. Missing uv and lock failure recovery passed. Absolute workspace patterns still misroute or prevent creation.
+- AC-5: VERIFIED | A Go terminal session asked all four commands, accepted `none`, and rendered it under Commands.
+- AC-6: UNSATISFIED | Linux pipe input listed every required or conditional option, exited 1, and wrote nothing; option and sentinel tests passed. On Windows, `NUL` input is treated as a terminal by the same `isatty()` call the fixture runner documents avoiding.
+- AC-7: UNSATISFIED | Seven legacy WARNs had correct lines, and a deleted MIT LICENSE retained skipped-holder INFO. Formatted TODOs, an indented-code boundary and an indented README heading still suppress required reports.
+- AC-8: UNSATISFIED | Adoption preserved existing tracked files, reported a missing MIT holder, and added no starter or TODO. An indented README heading or an empty emphasized command label caused missing facts to be omitted.
+- AC-9: VERIFIED | E-028 is new and covers all five sections; the frozen spec has no diff.
+- AC-10: VERIFIED | `uv run pytest` ran 837 cases: 836 passed and 1 skipped. The suite exercises AC-1 to AC-8 and AC-11, but does not cover the failing cases below.
+- AC-11: VERIFIED | Both rules were prompted and rendered for Go. In the Python terminal run, `none` produced no extra-care rule and was absent from the skip summary.
 
 Findings:
-- P1 (blocking), `src/newproj/source.py:26-27,129-131`, `pyproject.toml:3`: Build or run this commit with its existing `v0.1.0` template cached. Without `--template-path`, run `newproj new demo --no-remote` and supply all answers. Go commits the old TODOs and omits the new rules while saying nothing is left; Python renders no `pyproject.toml`, fails to lock, and cannot finish with the printed commands. `newproj adopt` without the override likewise writes legacy TODOs. The CLI and tag agree on the version but not the template contract.
-- P2 (blocking), `src/newproj/new.py:96-119,154-161`: Create and lock a parent uv project, then add `[tool.uv.workspace]` with `members = ["demo/../demo"]` and create a Python `demo` using the working-tree template. Preflight misses the member, uv changes the parent's lock, and no child lock or commit is made. Conversely, `members = ["demo/**"]` falsely refuses `demo`, which real uv locks standalone.
-- P2 (blocking), `src/newproj/new.py:113-118,244`: In a directory whose `pyproject.toml` has `[tool.uv]` and `workspace = false`, run `newproj new` with Python and the required answers. It crashes with `AttributeError` rather than reporting invalid workspace settings.
-- P2 (blocking), `src/newproj/doctor.py:334-344`, `src/newproj/facts.py:57-60,77-84`: Create with `--license MIT --copyright-holder skip` and otherwise filled answers, then delete `LICENSE`. Doctor warns the file is absent but drops the skipped holder INFO and prints `No TODO placeholders or skipped items left to fill in`. The applicability check needs MIT text even though the answers still record the license and skip.
-- P2 (blocking), `src/newproj/facts.py:31,110-119`: In a managed README, put four consecutive lines consisting of three backticks plus `text`, three backticks plus `~`, `TODO: sample output`, and three backticks. The second line is not a Markdown closing fence. Doctor nevertheless reports the TODO inside the example because the regex accepts mixed delimiters.
-- P2 (blocking), `src/newproj/adopt.py:76-79,340-349,375-376`: Adopt a clean repository with 45 `TODO: ...` lines in its AGENTS.md and a title-only README.md. Existing TODOs push `README.md: description` past the 40-line display cap. The report prints an ellipsis instead of naming that missing fact.
-- P3 (not blocking), `src/newproj/adopt.py:98-102,407-420`: Adopt a plain directory in a terminal, approve `git init`, then cancel at the language prompt. The initialized `.git` remains, but the message says nothing was written.
-- Acceptance criteria were confirmed by the user on 2026-12-26. The implementing model was OMP/claude-opus-5-6; the reviewer used a different model.
-- macOS, Windows, and live GitHub publication were not exercised. CI on this commit remains an integration gate.
+- P2 (blocking), `src/newproj/new.py:108-127,162-169`: In a uv parent project, set `[tool.uv.workspace]` with `members = ["/absolute/path/to/parent/demo"]`. Run `uv lock` in the parent, then `newproj new demo --language python` from the parent with the other required options. It rewrites the parent's lock and leaves the child without a lock or commit. With `members = ["demo"]` and that absolute path instead in `exclude`, `newproj` refuses a project real uv locks standalone.
+- P2 (blocking), `src/newproj/facts.py:29,126-130,152-167`: Create with `--description '**TODO:** describe the project.'` and otherwise filled answers. The formatted placeholder is committed in both project documents, the creation summary says nothing is left, and doctor reports no TODOs. In a managed AGENTS.md, `- **Run:** TODO: add the command.` is likewise not warned about.
+- P2 (blocking), `src/newproj/facts.py:30,109-123`: Put a line with four spaces and three backticks followed by `text` in a managed README, then a blank line and an unindented `TODO: real item`. The indented line is a literal indented code sample, not a fence opener, but doctor suppresses the real TODO which follows.
+- P2 (blocking), `src/newproj/facts.py:35,133-146`: Use a README consisting of `# App`, a blank line, `  ## Install`, a blank line, then `Run make.`. Adopt a clean repository with that README, or put it in a generated project whose description was skipped and run doctor. Both treat the installation prose as the description because the valid indented heading does not stop the scan.
+- P2 (blocking), `src/newproj/facts.py:65-69`, `src/newproj/adopt.py:340-350`: Adopt a clean repository whose only Test entry is `- **Test:**`. The report omits the missing test command because the matcher backtracks and counts a closing asterisk as the value. Doctor uses the same matcher to suppress skipped-item INFO.
+- P2 (blocking), `src/newproj/facts.py:261-262`, `src/newproj/new.py:251-275`, `scripts/behavior.py:61-64`: On Windows, run `newproj new demo --no-remote --template-path <checkout> < NUL` from cmd.exe, with Git identity set and no fact options. CPython reports the NUL character device as a TTY, so the code prompts and cancels on EOF instead of listing every missing option. Code-supported; Windows was not available to execute it.
+- P3 (not blocking), `src/newproj/adopt.py:98-102,408-422`: In an empty directory, run `newproj adopt`, approve `git init`, then send EOF at the language prompt. `.git` remains even though cancellation says nothing was written.
+- The user confirmed the criteria on 2026-12-26. The implementing model was OMP/claude-opus-5-6; this independent review used a different model.
+- No macOS, Windows, or exact-commit CI result was available. Live GitHub publication was not exercised; CI remains an integration gate.
 
 ## Exact next steps
 
