@@ -510,7 +510,8 @@ def test_rule_without_visible_text_is_refused(option: str, answer: str, env: Env
 
 
 @pytest.mark.parametrize("answer", ["`demo` counts words.", "**Fast** word counts", "\U0001f680", "#1 word counter",
-                                    "[Words](https://x) counter", "<5 ms word counts", "- counts words"])
+                                    "[Words](https://x) counter", "<5 ms word counts", "- counts words",
+                                    "TODO (the task tracker) exports JSON."])
 def test_accepted_descriptions_are_recognized(answer: str) -> None:
     assert facts.parse_text(facts.DESCRIPTION, answer) == answer
     assert facts.DESCRIPTION.find("README.md", f"# demo\n\n{answer}\n")

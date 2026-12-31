@@ -25,12 +25,18 @@ LANGUAGES = {"python": "Python", "js-ts": "JavaScript/TypeScript", "c-cpp": "C/C
              "rust": "Rust", "other": "Other"}
 LICENSES = {"none": "None", "MIT": "MIT", "Apache-2.0": "Apache-2.0"}
 
-# `TODO:` or `TODO(name):` anywhere in a line, and `TODO`, alone or followed by a parenthesis, as a whole line or
-# labeled value, after any markup. Code examples count too (E-028, item 5). Text that only mentions the word, such
-# as "A TODO list app" or `TODO:` in backticks, is not a placeholder.
+# `TODO:` or `TODO(name):` anywhere in a line; `TODO`, alone or followed only by a parenthesis, as a whole line or
+# labeled value, after any markup; or either form in backticks as the value of one of the template's labels. Code
+# examples count too (E-028, item 5). Text that only mentions the word, such as "A TODO list app", "TODO (the
+# tracker) exports JSON", or "Finds `TODO` comments", is not a placeholder.
+LABEL_VALUE = r"(?:build|tests?|run|lint(?: and format)?|format|commits|always formal tier):\s+"
 PLACEHOLDER = re.compile(r"(?<![\w`])TODO(?:\([^)]*\))?\s*:"
-                         r"|^(?:\[[xX]\]|</?[a-zA-Z][^>]*>|[^\w`]|\d)*(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?"
-                         r"TODO(?:\s*\(|(?:</?[a-zA-Z][^>]*>|[^\w`])*$)")
+                         r"|^(?:\[[xX]\]|</?[a-zA-Z][^>]*>|[^\w`]|\d)*"
+                         rf"(?:(?i:{LABEL_VALUE})`TODO(?:\s*[:(][^`]*)?`[^\w`]*$"
+                         r"|(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?"
+                         r"TODO(?:\(|(?:\s*\([^)]*\))?(?:</?[a-zA-Z][^>]*>|[^\w`])*$))")
+# After a label: its value, on the same line or wrapped to the next one, unless that has a label of its own.
+VALUE = r":(?:[ \t]*\n(?![^\n:`]*:(?:\s|$)))?[ \t]*\S"
 EMPHASIS = re.compile(r"(?<=\S)[*_]+|[*_]+(?=\S)")
 TEXT = re.compile(r"[^\s=*_-]")  # not only blanks or a Markdown rule such as `---`
 
@@ -78,7 +84,7 @@ class Fact:
 def command(name: str, label: str, filled: str) -> Fact:
     return Fact(f"{name}_command", f"--{name}", f"{label.lower()} command", f"{label} command?", ("AGENTS.md",),
                 f"Add it under '## Commands' in AGENTS.md: - {label}: `<command>`, or none",
-                filled=rf"(?i)^[ \t]*(?:{filled})(?:[ \t]+commands?)?(?:[ \t]*\([^)\n]*\))?:[ \t]*\S",
+                filled=rf"(?i)^[ \t]*(?:{filled})(?:[ \t]+commands?)?(?:[ \t]*\([^)\n]*\))?{VALUE}",
                 none="says there is none")
 
 
@@ -106,11 +112,11 @@ COMMITS = Fact("commits", "--commits", "who makes commits",
                "Who makes commits? user: the user makes every commit; agent: the agent commits its own work; "
                "or a rule in your own words.",
                ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Commits: <who makes them>",
-               filled=r"(?i)^[ \t]*commits:[ \t]*\S")
+               filled=rf"(?i)^[ \t]*commits{VALUE}")
 FORMAL_AREAS = Fact("formal_areas", "--formal-areas", "areas that always need extra care",
                     "Which areas always need extra care (formal tier), for example payments or data migrations?",
                     ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Always formal tier: <areas>, or none",
-                    filled=r"(?i)^[ \t]*always formal tier:[ \t]*\S", none="means no area does")
+                    filled=rf"(?i)^[ \t]*always formal tier{VALUE}", none="means no area does")
 
 FACTS = [DESCRIPTION, LICENSE, COPYRIGHT_HOLDER, *COMMANDS, COMMITS, FORMAL_AREAS]
 LANGUAGES_OPTION = "--language"
@@ -170,9 +176,10 @@ def blocks(text: str) -> list[tuple[str, str]]:
 def find_description(name: str, parsed: list[tuple[str, str]]) -> bool | None:
     """Whether there is any text of the project's own where the description belongs: under '## Project' in
     AGENTS.md, and between the title and the first '##' heading in README.md. It does not judge what it says."""
+    html_section = re.compile(r"<h2\b", re.IGNORECASE)  # a section starts somewhere in this HTML
     if name == "AGENTS.md":
         if ("h2", "Project") not in parsed:
-            return False
+            return None if any(kind == "unread" and html_section.search(html) for kind, html in parsed) else False
         parsed = parsed[parsed.index(("h2", "Project")) + 1:]
     ends = ("h1", "h2") if name == "AGENTS.md" else ("h2",)
     section = []
@@ -180,8 +187,8 @@ def find_description(name: str, parsed: list[tuple[str, str]]) -> bool | None:
         if kind in ends:
             break
         section.append((kind, content))
-        if kind == "unread" and re.search(r"<h2\b", content, re.IGNORECASE):
-            break  # a section starts somewhere in this HTML
+        if kind == "unread" and html_section.search(content):
+            break
     if name == "README.md":
         title = next((i for i, (kind, _) in enumerate(section) if kind == "h1"), -1)
         section = section[title + 1:]

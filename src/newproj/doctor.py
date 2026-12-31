@@ -187,8 +187,9 @@ def restore_hint(git: state.Git | None, root: Path, name: str) -> list[str]:
             return [f"Restore it from history: git checkout {deleted}^ -- {name}"]
     if name in state.TASK_FILES and (root / state.NEUTRAL_DIR / name).is_file():
         return [f"Restore the neutral copy: copy {state.NEUTRAL_DIR}/{name} to {name}, byte for byte"]
-    return ["Render the template into an empty directory (newproj new <name> --no-remote)"
-            f" and copy {name} from it"]
+    return ["Create a project elsewhere and copy "
+            f"{name} from it: newproj new <name> --no-remote (it asks for the project facts; without a terminal, "
+            "give them as options, see newproj new --help)"]
 
 
 def owned_files(report: Report, git: state.Git | None, root: Path, values: dict[str, str]) -> None:
