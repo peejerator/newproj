@@ -25,23 +25,20 @@ LANGUAGES = {"python": "Python", "js-ts": "JavaScript/TypeScript", "c-cpp": "C/C
              "rust": "Rust", "other": "Other"}
 LICENSES = {"none": "None", "MIT": "MIT", "Apache-2.0": "Apache-2.0"}
 
-# `TODO:` or `TODO(name):` anywhere in a line; `TODO`, alone or followed only by a parenthesis, as a whole line or
-# labeled value, after any markup; or either form in backticks as the value of one of the template's labels. Code
-# examples count too (E-028, item 5). Text that only mentions the word, such as "A TODO list app", "TODO (the
-# tracker) exports JSON", or "Finds `TODO` comments", is not a placeholder.
-LABEL_VALUE = r"(?:build|tests?|run|lint(?: and format)?|format|commits|always formal tier):\s+"
-PLACEHOLDER = re.compile(r"(?<![\w`])TODO(?:\([^)]*\))?\s*:"
-                         r"|^(?:\[[xX]\]|</?[a-zA-Z][^>]*>|[^\w`]|\d)*"
-                         rf"(?:(?i:{LABEL_VALUE})`TODO(?:\s*[:(][^`]*)?`[^\w`]*$"
-                         r"|(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?"
-                         r"TODO(?:\(|(?:\s*\([^)]*\))?(?:</?[a-zA-Z][^>]*>|[^\w`])*$))")
+# `TODO:` or `TODO(name):` anywhere in a line, and `TODO`, alone or followed only by a parenthesis, as a whole line
+# or labeled value, after any markup. `placeholders` applies it to the line without inline code. Text that only
+# mentions the word, such as "A TODO list app" or "TODO (the tracker) exports JSON", is not a placeholder.
+PLACEHOLDER = re.compile(r"(?<!\w)TODO(?:\([^)]*\))?\s*:"
+                         r"|^(?:\[[xX]\]|</?[a-zA-Z][^>]*>|[^\w`]|\d)*(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?"
+                         r"TODO(?:\(|(?:\s*\([^)]*\))?(?:</?[a-zA-Z][^>]*>|[^\w`])*$)")
+CODE = re.compile(r"(?<!`)(?P<ticks>`+)(?!`)(?P<code>.+?)(?<!`)(?P=ticks)(?!`)")
 # After a label: its value, on the same line or wrapped to the next one, unless that has a label of its own.
 VALUE = r":(?:[ \t]*\n(?![^\n:`]*:(?:\s|$)))?[ \t]*\S"
 EMPHASIS = re.compile(r"(?<=\S)[*_]+|[*_]+(?=\S)")
 TEXT = re.compile(r"[^\s=*_-]")  # not only blanks or a Markdown rule such as `---`
 
 MARKDOWN = MarkdownIt("commonmark").enable("table")
-FRONT_MATTER = re.compile(r"\A---\n.*?^---$", re.MULTILINE | re.DOTALL)
+FRONT_MATTER = re.compile(r"\A---\n(?=[\w-]+:\s).*?^---$", re.MULTILINE | re.DOTALL)
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 HTML_HEADING = re.compile(r"<(h[1-6])\b[^>]*>((?:(?!</?h[1-6]\b).)*)</\1>", re.DOTALL | re.IGNORECASE)
 TAG = re.compile(r"<[^>]*>")
@@ -49,12 +46,12 @@ UNREAD = {"blockquote_open": 1, "blockquote_close": -1, "table_open": 1, "table_
 UNREAD_NOTE = "the file has code blocks, tables, quotes, or HTML, which newproj does not read"
 # The template's own lines where a description belongs, as `blocks` reads them.
 NAME_LINE = re.compile(r"^[ \t]*Name:.*$", re.MULTILINE)
-AGENTS_LINK = "Instructions for people and AI agents working on this project are in AGENTS.md."
+AGENTS_LINK = "Instructions for people and AI agents working on this project are in `AGENTS.md`."
 
 
 @dataclass(frozen=True)
 class Fact:
-    """One project fact. `filled` finds it in a file; without a pattern, `find` looks for a description."""
+    """One project fact. Without a pattern, `find` looks for a description."""
 
     key: str  # the answer in copier.yml
     option: str
@@ -62,7 +59,8 @@ class Fact:
     question: str
     files: tuple[str, ...]
     hint: str
-    filled: str = ""
+    label_pattern: str = ""  # finds the label before the value in AGENTS.md
+    filled: str = ""  # finds the fact in LICENSE
     applies: str = ""  # finds the text without which the file needs no such fact
     none: str = ""  # what the answer `none` means, where it is one
     choices: tuple[tuple[str, str], ...] = ()
@@ -74,9 +72,10 @@ class Fact:
             return (re.search(self.applies, text) is None
                     or re.search(self.filled, text.removeprefix("\ufeff"), re.MULTILINE) is not None)
         parsed = blocks(text)
-        if not self.filled:
+        if not self.label_pattern:
             return find_description(name, parsed)
-        if any(kind == "text" and re.search(self.filled, content, re.MULTILINE) for kind, content in parsed):
+        labeled = re.compile(rf"^[ \t]*(?:{self.label_pattern}){VALUE}", re.MULTILINE | re.IGNORECASE)
+        if any(kind == "text" and labeled.search(content) for kind, content in parsed):
             return True
         return None if any(kind == "unread" for kind, _ in parsed) else False
 
@@ -84,7 +83,7 @@ class Fact:
 def command(name: str, label: str, filled: str) -> Fact:
     return Fact(f"{name}_command", f"--{name}", f"{label.lower()} command", f"{label} command?", ("AGENTS.md",),
                 f"Add it under '## Commands' in AGENTS.md: - {label}: `<command>`, or none",
-                filled=rf"(?i)^[ \t]*(?:{filled})(?:[ \t]+commands?)?(?:[ \t]*\([^)\n]*\))?{VALUE}",
+                label_pattern=rf"(?:{filled})(?:[ \t]+commands?)?(?:[ \t]*\([^)\n]*\))?",
                 none="says there is none")
 
 
@@ -112,13 +111,15 @@ COMMITS = Fact("commits", "--commits", "who makes commits",
                "Who makes commits? user: the user makes every commit; agent: the agent commits its own work; "
                "or a rule in your own words.",
                ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Commits: <who makes them>",
-               filled=rf"(?i)^[ \t]*commits{VALUE}")
+               label_pattern="commits")
 FORMAL_AREAS = Fact("formal_areas", "--formal-areas", "areas that always need extra care",
                     "Which areas always need extra care (formal tier), for example payments or data migrations?",
                     ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Always formal tier: <areas>, or none",
-                    filled=rf"(?i)^[ \t]*always formal tier{VALUE}", none="means no area does")
+                    label_pattern="always formal tier", none="means no area does")
 
 FACTS = [DESCRIPTION, LICENSE, COPYRIGHT_HOLDER, *COMMANDS, COMMITS, FORMAL_AREAS]
+LABELS = "|".join(fact.label_pattern for fact in FACTS if fact.label_pattern)
+CODE_VALUE = re.compile(rf"(?P<label>[^\w`]*(?i:{LABELS}):\s*){CODE.pattern}[^\w`]*")
 LANGUAGES_OPTION = "--language"
 
 
@@ -126,13 +127,15 @@ LANGUAGES_OPTION = "--language"
 
 
 def inline_text(children: list) -> str:
-    """The text a reader sees, without markup. An image counts as its description."""
+    """The text a reader sees, without markup other than the backticks of code. An image counts as its description."""
     parts = []
     for token in children:
         if token.type in ("softbreak", "hardbreak"):
             parts.append("\n")
         elif token.type == "image":
             parts.append(token.content or "image")
+        elif token.type == "code_inline":
+            parts.append(f"`{token.content}`")
         elif token.type != "html_inline":
             parts.append(token.content)
     return "".join(parts)
@@ -175,7 +178,8 @@ def blocks(text: str) -> list[tuple[str, str]]:
 
 def find_description(name: str, parsed: list[tuple[str, str]]) -> bool | None:
     """Whether there is any text of the project's own where the description belongs: under '## Project' in
-    AGENTS.md, and between the title and the first '##' heading in README.md. It does not judge what it says."""
+    AGENTS.md, and between the title and the first '##' heading in README.md. It does not judge what it says, but a TODO
+    placeholder is not a description."""
     html_section = re.compile(r"<h2\b", re.IGNORECASE)  # a section starts somewhere in this HTML
     if name == "AGENTS.md":
         if ("h2", "Project") not in parsed:
@@ -194,16 +198,22 @@ def find_description(name: str, parsed: list[tuple[str, str]]) -> bool | None:
         section = section[title + 1:]
     text = "\n\n".join(content for kind, content in section if kind != "unread")
     text = NAME_LINE.sub("", text, count=1) if name == "AGENTS.md" else text.replace(AGENTS_LINK, "")
-    if TEXT.search(text):
+    if any(TEXT.search(line) and not (line.lstrip().startswith("TODO") and any(placeholders(line)))
+           for line in text.splitlines()):
         return True
     return None if any(kind == "unread" for kind, _ in section) else False
 
 
 def placeholders(text: str) -> Iterator[tuple[int, str]]:
     """Line number and text of every TODO placeholder, including those of earlier template versions. A line with
-    several placeholders comes once for each."""
+    several placeholders comes once for each. Code blocks count too (E-028, item 5). Inline code only mentions the
+    word, unless it is all of a labeled value, as in - Test: `TODO`."""
     for number, line in enumerate(text.removeprefix("\ufeff").splitlines(), 1):
-        for _ in PLACEHOLDER.finditer(EMPHASIS.sub("", line)):
+        bare = EMPHASIS.sub("", line)
+        labeled = CODE_VALUE.fullmatch(bare)
+        code = labeled["code"].strip() if labeled else ""
+        bare = labeled["label"] + code if code.startswith("TODO") else CODE.sub("`", bare)
+        for _ in PLACEHOLDER.finditer(bare):
             yield number, line.strip()
 
 
@@ -234,7 +244,13 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
         visible = answer
     if not TEXT.search(visible):
         raise ValueError("this has no visible text")
-    if PLACEHOLDER.search(EMPHASIS.sub("", answer)):
+    # The line the template writes, as doctor will read it.
+    line = answer
+    if fact in COMMANDS:
+        line = f"- {fact.option[2:]}: " + (answer if "`" in answer else f"`{answer}`")
+    elif fact.label_pattern:
+        line = f"- {fact.label_pattern}: {answer}"
+    if any(placeholders(line)):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
     return answer
 

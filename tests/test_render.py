@@ -463,7 +463,8 @@ def test_placeholders_match_the_answers(name: str, starter: bool, tmp_path: Path
         assert rel.endswith(".py") or "\n\n\n" not in text, rel
         for key, value in asked.items():
             if rel in known[key].files:
-                missing = value == "skip" or (key == "formal_areas" and value == "none")
+                missing = value == "skip" or (key == "formal_areas" and value == "none") or (
+                    key == "description" and value == "todo")
                 assert known[key].find(rel, text) is (not missing), (rel, key)
     assert sorted(found) == expected
 

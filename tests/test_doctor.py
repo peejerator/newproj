@@ -691,6 +691,7 @@ def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: 
     ("Run: `make run`\n", True),
     ("- Commands\n  - Run: `make run`\n", True),
     ("- Run:\n  `make run`\n", True),
+    ("- Run:\n  `echo 'Status: ready'`\n", True),
     ("Run:\nTest: `make test`\n", False),
     ("- Test: `grep '<!--' x`\n- Run: `make run`\n", True),
     ("```\n- Run: example\n```\n\n- Run: `make run`\n", True),
@@ -760,6 +761,9 @@ AGENTS_LINK = "Instructions for people and AI agents working on this project are
     ("<p align=\"center\">Counts words.</p>\n\n## Install\n", None),
     ("<a href=\"u\"><img src=\"ci.svg\"></a>\n\n## Install\n", None),
     ("<h2>Install</h2>\n\nUse make.\n", False),
+    ("TODO\n", False),
+    ("**TODO:** describe the project.\n", False),
+    ("TODO (the task tracker) exports JSON.\n", True),
     ("<div><h2>Install</h2></div>\n\nUse make.\n", None),
     ("[ci]: https://example.com\n", False),
     ("---\n\n## Install\n\nUse make.\n", False),
@@ -781,10 +785,16 @@ def test_description_in_readme(title: str, text: str, described: bool | None, ne
     "> - Test: TODO", "> TODO: x", "- [ ] TODO: x", "## TODO", "<!-- TODO: x -->", "<!-- TODO -->", "# TODO(ann): x",
     "// TODO: x", "2. TODO", "TODO.", "- [x] TODO: x", "- [x] TODO", "<strong>TODO: x</strong>", "<b>TODO</b>",
     "- Run: make  # TODO(ann): x", "- Lint: TODO (remove if not applicable)",
-    "- Build: `TODO`", "- **Test:** `TODO: add the test command`", "- Lint and format: `TODO(ann)`.", "# TODO(ann) fix",
+    "- Build: `TODO`", "- **Test:** `TODO: add the test command`", "- Lint and format: `TODO(ann)`.",
+    "- Run tests: `TODO`", "- Test: `` TODO: x ``", "- Build (release): `TODO`", "# TODO(ann) fix",
 ])
 def test_markup_does_not_hide_a_placeholder(line: str) -> None:
     assert list(facts.placeholders(f"{line}\n")) == [(1, line)]
+
+
+def test_text_between_rules_is_not_front_matter() -> None:
+    text = "---\n\n# App\n\n> Counts words.\n\n---\n\n## Install\n"
+    assert facts.DESCRIPTION.find("README.md", text) is None
 
 
 def test_every_placeholder_in_a_line_is_reported() -> None:
@@ -794,7 +804,8 @@ def test_every_placeholder_in_a_line_is_reported() -> None:
 
 @pytest.mark.parametrize("line", ["A TODO list app.", "- Finds `TODO` comments", "`TODO:` marks a gap", "- TODOS: x",
                                   "- TODO_FILE: x", "Keep it as a TODO", "Syncs TODO (org-mode) files",
-                                  "TODO (the task tracker) exports JSON.", "- Markers: `TODO`", "- Run: `TODO-check`"])
+                                  "TODO (the task tracker) exports JSON.", "- Markers: `TODO`", "- Run: `TODO-check`",
+                                  "- Lint: `grep -R 'TODO:' src`", "Finds ``TODO: x`` comments"])
 def test_a_mention_is_not_a_placeholder(line: str) -> None:
     assert list(facts.placeholders(f"{line}\n")) == []
 

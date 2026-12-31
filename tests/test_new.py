@@ -509,6 +509,21 @@ def test_rule_without_visible_text_is_refused(option: str, answer: str, env: Env
     assert not (env.work / "demo").exists()
 
 
+@pytest.mark.parametrize("key, answer, accepted", [
+    ("build_command", "`TODO`", False), ("build_command", "TODO: later", False), ("commits", "TODO (later)", False), ("commits", "`TODO`", False),
+    ("formal_areas", "TODO: later", False), ("description", "TODO: later", False),
+    ("lint_command", "grep -R 'TODO:' src", True), ("run_command", "TODO-check", True),
+    ("commits", "the user, after resolving each `TODO:`", True),
+])
+def test_only_answers_that_write_a_placeholder_are_refused(key: str, answer: str, accepted: bool) -> None:
+    fact = next(fact for fact in facts.FACTS if fact.key == key)
+    if accepted:
+        assert facts.parse_text(fact, answer) == answer
+    else:
+        with pytest.raises(ValueError, match="answer todo to get one"):
+            facts.parse_text(fact, answer)
+
+
 @pytest.mark.parametrize("answer", ["`demo` counts words.", "**Fast** word counts", "\U0001f680", "#1 word counter",
                                     "[Words](https://x) counter", "<5 ms word counts", "- counts words",
                                     "TODO (the task tracker) exports JSON."])
