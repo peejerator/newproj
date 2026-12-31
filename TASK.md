@@ -39,6 +39,8 @@ Facts established from the repository on 2026-12-26:
 - The user's other local projects with a build manifest: four use Python with uv (`ohm-manager`, `plunj`, `pokemon-content`, `w101`) and one uses Java with Maven (`brewbot`).
 - Spec 2.2 excludes language-specific bootstrapping and spec 9.3 allows placeholders. `docs/spec.md` is frozen, so both changes need an entry in `docs/ERRATA.md`.
 
+- Decided by the user on 2026-12-31: `newproj` may depend on `markdown-it-py`, which supersedes the Copier-only rule in D-002. Doctor and adopt recognize facts in ordinary Markdown headings, paragraphs, and list items. When a fact is not found there and the relevant part of the file contains Markdown they do not interpret, they warn that it could not be checked. TODO placeholders are reported everywhere, including code examples; prose that only mentions the word is not. A finding blocks only if it occurs with the template's own output, ordinary project files, or ordinary answers and paths, or if uninterpreted Markdown hides a missing fact without that warning. Other unusual input is P3.
+
 ## Scope
 
 In scope: the questions, the generated project-owned files, a language starter, non-interactive answers, the final summary, the doctor check, tests, `docs/ERRATA.md`, `README.md`, `CHANGELOG.md`, and `AGENTS.md` commands if they change.
