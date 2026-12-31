@@ -457,6 +457,7 @@ def test_placeholders_match_the_answers(name: str, starter: bool, tmp_path: Path
         if rel in set(LAYOUT) - {"AGENTS.md", "README.md"}:
             assert not list(facts.placeholders(text)), rel
             continue
+        text = re.sub(r"(?m)^- Standard format, .*\n", "", text)  # it explains how to mark an open item
         found += [rel] * len(list(facts.placeholders(text)))
         assert text.count("TODO") == len(list(facts.placeholders(text))), rel
         assert "fill in" not in text.lower() and text.endswith("\n"), rel
@@ -465,7 +466,7 @@ def test_placeholders_match_the_answers(name: str, starter: bool, tmp_path: Path
             if rel in known[key].files:
                 missing = value == "skip" or (key == "formal_areas" and value == "none") or (
                     key == "description" and value == "todo")
-                assert known[key].find(rel, text) is (not missing), (rel, key)
+                assert known[key].missing(rel, text) == missing, (rel, key)
     assert sorted(found) == expected
 
 

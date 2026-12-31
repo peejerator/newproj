@@ -338,17 +338,15 @@ def ask_answers() -> dict[str, object]:
 
 
 def unfilled(root: Path) -> list[str]:
-    """The project facts that AGENTS.md, README.md, and LICENSE still lack or may lack, one line each, then their
-    placeholders, so that the limit on the length of the list cuts only placeholders."""
+    """The project facts that AGENTS.md, README.md, and LICENSE lack in the standard format, one line each, then their
+    TODO placeholders, so that the limit on the length of the list cuts only placeholders."""
     lines, placeholders = [], []
     for name in facts.FILES:
         text = doctor.read_text(root / name)
         if text is None:
             continue
-        for fact in facts.FACTS:
-            found = fact.find(name, text) if name in fact.files else True
-            if not found:
-                lines.append(f"{name}: {fact.label}" + (" (could not check)" if found is None else ""))
+        lines += [f"{name}: {fact.label} ({fact.form})" for fact in facts.FACTS
+                  if name in fact.files and fact.missing(name, text)]
         placeholders += [f"{name}:{number}: {line}" for number, line in facts.placeholders(text)]
     return lines + placeholders
 
@@ -377,9 +375,8 @@ def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks
     else:
         print("\nAdoption completed; nothing requires review.")
     if to_fill:
-        print(f"\nProject facts still to fill in (not found in these files in the template's form):{listed(to_fill)}")
-        if any(line.endswith(" (could not check)") for line in to_fill):
-            print(f"\n  Could not check: {facts.UNREAD_NOTE}. Check these by hand.")
+        print(f"\nProject facts not in the standard format (shown in parentheses):{listed(to_fill)}")
+        print("\nHave the agent that runs the bootstrap skill add or rewrite these lines.")
     print("\nNext steps (newproj adopt did not stage or commit anything):")
     steps = ["Run the bootstrap skill before continuing: /bootstrap in Claude Code, $bootstrap in Codex. "
              "It reconciles AGENTS.md, CLAUDE.md, TASK.md, and HANDOFF.md with this project and works through "

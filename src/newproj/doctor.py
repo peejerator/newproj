@@ -330,7 +330,7 @@ def instruction_files(report: Report, root: Path) -> None:
 
 
 def project_facts(report: Report, root: Path, values: dict[str, str]) -> None:
-    """ERRATA E-028: TODO placeholders, and skipped items the files still lack or may lack."""
+    """ERRATA E-028: TODO placeholders, and facts that are not in the standard format."""
     ok = True
     for name in facts.FILES:
         text = read_text(root / name)
@@ -338,17 +338,18 @@ def project_facts(report: Report, root: Path, values: dict[str, str]) -> None:
             report.add("WARN", f"{name}:{number} still has a TODO placeholder", [line])
             ok = False
         for fact in facts.FACTS:
-            if name not in fact.files or values.get(fact.key) != facts.SKIP:
+            answer = values.get(fact.key)
+            if name not in fact.files or (fact is facts.FORMAL_AREAS and answer == facts.NONE):
                 continue
-            found = text is not None and fact.find(name, text)  # a missing file lacks its skipped items too
-            if found is None:
-                report.add("WARN", f"Could not check {name} for a skipped item: {fact.label}",
-                           [f"Not found, but {facts.UNREAD_NOTE}. Check it by hand.", fact.hint])
-            elif not found:
-                report.add("INFO", f"Skipped item still missing from {name}: {fact.label}", [fact.hint])
-            ok = ok and found is True
+            detail = [f"Standard format: {fact.form}"]
+            if answer == facts.SKIP and (text is None or fact.missing(name, text)):
+                report.add("INFO", f"Skipped item still missing from {name}: {fact.label}", detail)
+                ok = False
+            elif text is not None and fact.missing(name, text):
+                report.add("INFO", f"Not in the standard format in {name}: {fact.label}", detail)
+                ok = False
     if ok:
-        report.add("PASS", "No TODO placeholders or skipped items left to fill in")
+        report.add("PASS", "The project facts are in the standard format, without TODO placeholders")
 
 
 def neutral_diff(doc: state.Doc, st: state.State) -> list[str]:

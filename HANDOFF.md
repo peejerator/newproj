@@ -15,7 +15,7 @@ complete
 - AC-2, AC-3: the template renders answers, skips, and TODOs; the last lines printed summarize what is open
 - AC-4: Python starter in `template/`, locked with `uv lock` before the initial commit
 - AC-6: every answer is also an option; missing ones are listed and nothing is written
-- AC-7: doctor reports placeholders and skipped items
+- AC-7: doctor reports placeholders, skipped items, and facts that are not in the standard format
 - AC-8: adopt never renders the starter or a placeholder, and names the missing facts
 - AC-9: `docs/ERRATA.md` E-028
 - AC-10: tests for AC-1 to AC-8 and AC-11
@@ -30,15 +30,16 @@ complete
 
 ## Validation
 
-- PASS | uv run pytest, with a space in the temporary path | 1097 passed, 12 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
+- PASS | uv run pytest, with a space in the temporary path | 776 passed, 12 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
 - PASS | newproj new word-count in a pseudo-terminal with Python, then every command its AGENTS.md lists | all exit 0, working tree clean after them, covers AC-1 and AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | git diff 12712faf -- docs/spec.md | empty, covers AC-9 | Linux | implementer
 - PASS | newproj new with 17 names special to uv, ruff, or the starter (foo-stubs, version, app, node-modules, ...), then the listed commands | all exit 0, covers AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | newproj new with 53 risky Python project names (ignored directories, standard library modules, tool names), then the listed commands | all exit 0, package committed, covers AC-4; activate was among them and is refused since then | Linux, uv 0.13.1 | implementer
 - PASS | newproj new inside a uv workspace as a member and as an excluded directory, and with the name activate | refused before writing with the parent uv.lock unchanged; created when excluded; name refused; covers AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | the uv workspace check compared with the real uv for 164 combinations of members, exclude, and directory, absolute patterns included | same result in 162; in the other 2 uv fails and newproj refuses; covers AC-4 | Linux, uv 0.13.1 | implementer
-- PASS | newproj new, doctor, and adopt with comment-only answers, facts inside code blocks, and a description in HTML | answers refused with nothing written; doctor warned and adopt marked the facts as not checked; covers AC-7, AC-8, AC-11 | Linux | implementer
 - PASS | newproj new and newproj adopt without --template-path | stop with an error, nothing written (D-010) | Linux | implementer
+- PASS | newproj adopt on a repository with a few facts in the standard format | lists each other fact with the line to write, and the TODO by line, covers AC-8 | Linux | implementer
+- PASS | the fact check on the user's nine local projects, read only | no crash; the two TODOs from the old template found; reworded or absent facts listed | Linux | implementer
 - NOT RUN | the PowerShell quoting and cd tests | need Windows; CI runs them | Linux | implementer
 - NOT RUN | CI on macOS and Windows | runs after the user pushes | GitHub Actions | implementer
 - PASS | uv run pytest | 1097 passed, 12 Windows-only skips, 1 expected Copier dirty-template warning, 162.91 s (AC-10) | isolated checkout of a3e7476, checkout and TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
@@ -97,19 +98,14 @@ Findings:
 
 ## Blockers / open questions
 
-- Decided by the user on 2026-12-27: doctor recognizes the commit and extra-care rules only by their exact labels, `- Commits: ...` and `- Always formal tier: ...` (E-028, item 5). A rule in other words stays listed as INFO.
+- Decided by the user on 2026-12-31 (`TASK.md`, Context): one standard format for project facts, no interpretation of other wording or Markdown, and a limit on which findings block (D-012, E-028, item 5).
+- Decided by the user on 2026-12-27: the version is `0.2.0.dev0` until the user releases `0.2.0` (D-010). Without `--template-path` this checkout stops with an error, as intended.
 - Unverified: the terminal questions and the starter on macOS and Windows; only CI's automated tests cover them there.
 - `test_starter_commands_work` runs the real uv and downloads packages when uv's cache is empty.
-- Decided by the user on 2026-12-27: a description is any text under `## Project` in `AGENTS.md` except the `Name:` line, and any text between the title and the first `##` heading in `README.md` except the template's own line. Accepted consequences: a `README.md` with only badges counts as described, and an `AGENTS.md` without `## Project` is always listed (E-028, item 5).
-- Decided by the user on 2026-12-27: commands are recognized only by their labels (`- Run: ...`, in a list item or paragraph), so `- Run the app: ...` stays listed (E-028, item 5).
-- Decided by the user on 2026-12-27: the version is `0.2.0.dev0` until the user releases `0.2.0` (D-010). Without `--template-path` this checkout stops with an error, as intended.
-- Decided by the user on 2026-12-27: every TODO placeholder is reported, also in code examples. Accepted consequence: an occasional unnecessary WARN, which never makes doctor fail (E-028, item 5).
 - Known limitation: printed commands are quoted for POSIX shells, and for PowerShell on Windows. In cmd.exe a path containing the name of a set variable between percent signs is expanded; cmd.exe has no quoting for that.
-- Decided by the user on 2026-12-31 (`TASK.md`, Context): doctor and adopt use a Markdown parser, and warn that a fact could not be checked when it is not found and the file has code blocks, tables, quotes, or HTML where it could be (D-011, E-028, item 5). The same entry limits which findings block.
-- Accepted consequence: for labeled items the whole file is the relevant part, so one code block anywhere in `AGENTS.md` turns "still missing" into "could not check".
 
 ## Relevant decisions
 
-- D-002 and D-011 (runtime dependencies), D-006 and D-007 (`newproj adopt`)
+- D-012 (standard format; supersedes D-011), D-002 (runtime dependency), D-006 and D-007 (`newproj adopt`)
 - D-010 (development version between releases)
 - E-028 (this change)

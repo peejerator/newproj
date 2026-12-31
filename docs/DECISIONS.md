@@ -266,3 +266,24 @@ The tool installs two more pure Python packages, `markdown-it-py` and its depend
 ### Supersedes
 
 The second sentence of D-002, item 2 (Copier as the only runtime dependency). The rest of D-002 stays.
+
+## D-012: One standard format instead of a Markdown parser
+
+Date: 2026-12-31
+Status: Accepted
+
+### Context
+
+Doctor and adopt tried to recognize project facts in any wording and Markdown, first with patterns and then with a parser (D-011). Every review found another form they misread. Only the user uses `newproj`, and agents make nearly all edits.
+
+### Decision
+
+The project facts have one exact format (E-028, item 5). The generated `AGENTS.md` tells agents to keep it, and doctor and adopt compare lines with it. `markdown-it-py` is removed.
+
+### Consequences
+
+A fact in other words is reported as not in the standard format, also when a person would recognize it. Existing projects can be converted once by an agent.
+
+### Supersedes
+
+D-011. Copier is the only runtime dependency again, as in D-002.

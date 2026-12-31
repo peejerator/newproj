@@ -14,8 +14,6 @@ import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
-from markdown_it import MarkdownIt
-
 SKIP, TODO, NONE = "skip", "todo", "none"
 STARTER_LANGUAGE = "python"  # the only language with a starter
 FILES = ["AGENTS.md", "README.md", "LICENSE"]
@@ -25,196 +23,90 @@ LANGUAGES = {"python": "Python", "js-ts": "JavaScript/TypeScript", "c-cpp": "C/C
              "rust": "Rust", "other": "Other"}
 LICENSES = {"none": "None", "MIT": "MIT", "Apache-2.0": "Apache-2.0"}
 
-# `TODO:` or `TODO(name):` anywhere in a line, and `TODO`, alone or followed only by a parenthesis, as a whole line
-# or labeled value, after any markup. `placeholders` applies it to the line without inline code. Text that only
-# mentions the word, such as "A TODO list app" or "TODO (the tracker) exports JSON", is not a placeholder.
-PLACEHOLDER = re.compile(r"(?<!\w)TODO(?:\([^)]*\))?\s*:"
-                         r"|^(?:\[[xX]\]|</?[a-zA-Z][^>]*>|[^\w`]|\d)*(?:[^\W\d][^:`]*:\s+|Copyright \(c\)\s+)?"
-                         r"TODO(?:\(|(?:\s*\([^)]*\))?(?:</?[a-zA-Z][^>]*>|[^\w`])*$)")
-CODE = re.compile(r"(?<!`)(?P<ticks>`+)(?!`)(?P<code>.+?)(?<!`)(?P=ticks)(?!`)")
-# After a label: its value, on the same line or wrapped to the next one, unless that has a label of its own.
-VALUE = r":(?:[ \t]*\n(?![^\n:`]*:(?:\s|$)))?[ \t]*\S"
-EMPHASIS = re.compile(r"(?<=\S)[*_]+|[*_]+(?=\S)")
-TEXT = re.compile(r"[^\s=*_-]")  # not only blanks or a Markdown rule such as `---`
+# The standard format (E-028, item 5): one exact line for each fact, which the generated AGENTS.md tells agents to
+# keep. Other wording and Markdown are not interpreted.
+LINT_LABELS = ("Lint and format", "Lint")  # the starter has separate lint and format commands
+LABELS = ("Build", "Test", "Run", *LINT_LABELS, "Format", "Commits", "Always formal tier")
+# A TODO placeholder is a whole line. The parenthesis is from the v0.1.0 template.
+PLACEHOLDER = re.compile(rf"(?:- )?(?:(?:{'|'.join(LABELS)}): |Copyright \(c\) )?"
+                         r"TODO(?::.*| \(remove if not applicable\))?")
+AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
+MIT_CONDITION = "The above copyright notice and this permission notice shall be included"
 
-MARKDOWN = MarkdownIt("commonmark").enable("table")
-FRONT_MATTER = re.compile(r"\A---\n(?=[\w-]+:\s).*?^---$", re.MULTILINE | re.DOTALL)
-COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
-HTML_HEADING = re.compile(r"<(h[1-6])\b[^>]*>((?:(?!</?h[1-6]\b).)*)</\1>", re.DOTALL | re.IGNORECASE)
-TAG = re.compile(r"<[^>]*>")
-UNREAD = {"blockquote_open": 1, "blockquote_close": -1, "table_open": 1, "table_close": -1}
-UNREAD_NOTE = "the file has code blocks, tables, quotes, or HTML, which newproj does not read"
-# The template's own lines where a description belongs, as `blocks` reads them.
-NAME_LINE = re.compile(r"^[ \t]*Name:.*$", re.MULTILINE)
-AGENTS_LINK = "Instructions for people and AI agents working on this project are in `AGENTS.md`."
+TEXT = re.compile(r"(?!<!--).*[^\s=*_-]")  # not only Markdown punctuation such as `---`, or a comment
+BLOCK_START = re.compile(r"#{1,6}(?:\s|$)|```|~~~|<[a-zA-Z/]")  # a heading, a code block, or HTML
 
 
 @dataclass(frozen=True)
 class Fact:
-    """One project fact. Without a pattern, `find` looks for a description."""
+    """One project fact, and its line in the standard format."""
 
     key: str  # the answer in copier.yml
     option: str
     label: str
     question: str
     files: tuple[str, ...]
-    hint: str
-    label_pattern: str = ""  # finds the label before the value in AGENTS.md
-    filled: str = ""  # finds the fact in LICENSE
-    applies: str = ""  # finds the text without which the file needs no such fact
+    form: str  # the standard format, as shown to the user
+    labels: tuple[str, ...] = ()  # of its line in AGENTS.md: `- <label>: <value>`
     none: str = ""  # what the answer `none` means, where it is one
     choices: tuple[tuple[str, str], ...] = ()
 
-    def find(self, name: str, text: str) -> bool | None:
-        """Whether the file has the fact. None when it is not in the Markdown that `blocks` reads, but the file has
-        other Markdown where it could be."""
-        if name == "LICENSE":  # plain text
-            return (re.search(self.applies, text) is None
-                    or re.search(self.filled, text.removeprefix("\ufeff"), re.MULTILINE) is not None)
-        parsed = blocks(text)
-        if not self.label_pattern:
-            return find_description(name, parsed)
-        labeled = re.compile(rf"^[ \t]*(?:{self.label_pattern}){VALUE}", re.MULTILINE | re.IGNORECASE)
-        if any(kind == "text" and labeled.search(content) for kind, content in parsed):
-            return True
-        return None if any(kind == "unread" for kind, _ in parsed) else False
+    def missing(self, name: str, text: str) -> bool:
+        """Whether the file lacks the fact in the standard format."""
+        lines = [line.rstrip() for line in text.removeprefix("\ufeff").splitlines()]
+        if name == "LICENSE":
+            return MIT_CONDITION in text and not any(re.match(r"Copyright \(c\) .*[^\W\d_]", line) and "[" not in line
+                                                     for line in lines)
+        if self.labels:
+            return not any(line.startswith(f"- {label}: ") for line in lines for label in self.labels)
+        return not any(TEXT.match(line) and not PLACEHOLDER.fullmatch(line) for line in description_lines(name, lines))
 
 
-def command(name: str, label: str, filled: str) -> Fact:
-    return Fact(f"{name}_command", f"--{name}", f"{label.lower()} command", f"{label} command?", ("AGENTS.md",),
-                f"Add it under '## Commands' in AGENTS.md: - {label}: `<command>`, or none",
-                label_pattern=rf"(?:{filled})(?:[ \t]+commands?)?(?:[ \t]*\([^)\n]*\))?",
-                none="says there is none")
+def command(name: str, *labels: str) -> Fact:
+    return Fact(f"{name}_command", f"--{name}", f"{labels[0].lower()} command", f"{labels[0]} command?", ("AGENTS.md",),
+                f"- {labels[0]}: `<command>`, or none", labels, none="says there is none")
 
 
 DESCRIPTION = Fact("description", "--description", "description", "One-line description of the project?",
                    ("AGENTS.md", "README.md"),
-                   "Describe the project under '## Project' in AGENTS.md and below the title of README.md.")
+                   "text under '## Project' in AGENTS.md, and between the '# ' title and the first '## ' in README.md")
 LICENSE = Fact("license", "--license", "license", "License?", (), "", choices=tuple(LICENSES.items()))
 COPYRIGHT_HOLDER = Fact("copyright_holder", "--copyright-holder", "copyright holder",
-                        "Copyright holder for the MIT license?", ("LICENSE",),
-                        "Add it below the title of LICENSE: Copyright (c) <holder>",
-                        # Something after the word, the sign, and the years, other than a blank such as [fullname].
-                        filled=r"^[ \t]*(?:Copyright\b|\([cC]\)|©)(?:[ \t]|\([cC]\)|©|[\d,:\u2013-])*"
-                               r"[^\s\d,:()©\u2013\[<-]",
-                        # The condition only MIT has in these words, and which refers to the line.
-                        applies=r"above\s+copyright\s+notice\s+and\s+this\s+permission\s+notice\s+shall\s+be")
-COMMANDS = [
-    command("build", "Build", r"build"),
-    command("test", "Test", r"(?:run\s+)?(?:the\s+)?tests?"),
-    command("run", "Run", r"run"),
-    command("lint", "Lint and format", r"(?:lint|format)(?:\s*(?:and|or|&|/|,)\s*(?:lint|format))?"),
-]
-# These two rules are free text, so only their labels count as filled in: other wording cannot be told apart
-# from a line that merely mentions commits or formal tasks.
+                        "Copyright holder for the MIT license?", ("LICENSE",), "Copyright (c) <holder>")
+COMMANDS = [command("build", "Build"), command("test", "Test"), command("run", "Run"), command("lint", *LINT_LABELS)]
 COMMITS = Fact("commits", "--commits", "who makes commits",
                "Who makes commits? user: the user makes every commit; agent: the agent commits its own work; "
                "or a rule in your own words.",
-               ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Commits: <who makes them>",
-               label_pattern="commits")
+               ("AGENTS.md",), "- Commits: <who makes them>", ("Commits",))
 FORMAL_AREAS = Fact("formal_areas", "--formal-areas", "areas that always need extra care",
                     "Which areas always need extra care (formal tier), for example payments or data migrations?",
-                    ("AGENTS.md",), "Add a rule to AGENTS.md with this label: - Always formal tier: <areas>, or none",
-                    label_pattern="always formal tier", none="means no area does")
+                    ("AGENTS.md",), "- Always formal tier: <areas>, or none", ("Always formal tier",),
+                    none="means no area does")
 
 FACTS = [DESCRIPTION, LICENSE, COPYRIGHT_HOLDER, *COMMANDS, COMMITS, FORMAL_AREAS]
-LABELS = "|".join(fact.label_pattern for fact in FACTS if fact.label_pattern)
-CODE_VALUE = re.compile(rf"(?P<label>[^\w`]*(?i:{LABELS}):\s*){CODE.pattern}[^\w`]*")
 LANGUAGES_OPTION = "--language"
 
 
 # Finding facts in the files
 
 
-def inline_text(children: list) -> str:
-    """The text a reader sees, without markup other than the backticks of code. An image counts as its description."""
-    parts = []
-    for token in children:
-        if token.type in ("softbreak", "hardbreak"):
-            parts.append("\n")
-        elif token.type == "image":
-            parts.append(token.content or "image")
-        elif token.type == "code_inline":
-            parts.append(f"`{token.content}`")
-        elif token.type != "html_inline":
-            parts.append(token.content)
-    return "".join(parts)
-
-
-def blocks(text: str) -> list[tuple[str, str]]:
-    """The kind and text of each part of a Markdown file: `h1` to `h6`, `text` for a paragraph, also in a list
-    item, and `unread` for what newproj does not interpret: code blocks, tables, quotes, and HTML other than
-    comments and headings."""
-    found: list[tuple[str, str]] = []
-    text = FRONT_MATTER.sub("", text.removeprefix("\ufeff").replace("\r\n", "\n"))
-    kind, unread = "text", 0
-    for token in MARKDOWN.parse(text):
-        if token.type in UNREAD:
-            unread += UNREAD[token.type]
-            if token.nesting == 1:
-                found.append(("unread", ""))
-        elif unread:
-            continue
-        elif token.type == "heading_open":
-            kind = token.tag if token.level == 0 else "text"  # a heading in a list item starts no section
-        elif token.type == "heading_close":
-            kind = "text"
-        elif token.type == "inline":
-            children = token.children or []
-            found.append((kind, inline_text(children)))
-            if any(child.type == "html_inline" and COMMENT.sub("", child.content) for child in children):
-                found.append(("unread", token.content))
-        elif token.type in ("fence", "code_block"):
-            found.append(("unread", ""))
-        elif token.type == "html_block":
-            html = COMMENT.sub("", token.content).strip()
-            heading = HTML_HEADING.fullmatch(html)
-            if heading:
-                found.append((heading[1].lower(), TAG.sub("", heading[2]).strip()))
-            elif html:
-                found.append(("unread", html))
-    return found
-
-
-def find_description(name: str, parsed: list[tuple[str, str]]) -> bool | None:
-    """Whether there is any text of the project's own where the description belongs: under '## Project' in
-    AGENTS.md, and between the title and the first '##' heading in README.md. It does not judge what it says, but a TODO
-    placeholder is not a description."""
-    html_section = re.compile(r"<h2\b", re.IGNORECASE)  # a section starts somewhere in this HTML
-    if name == "AGENTS.md":
-        if ("h2", "Project") not in parsed:
-            return None if any(kind == "unread" and html_section.search(html) for kind, html in parsed) else False
-        parsed = parsed[parsed.index(("h2", "Project")) + 1:]
-    ends = ("h1", "h2") if name == "AGENTS.md" else ("h2",)
-    section = []
-    for kind, content in parsed:
-        if kind in ends:
-            break
-        section.append((kind, content))
-        if kind == "unread" and html_section.search(content):
-            break
-    if name == "README.md":
-        title = next((i for i, (kind, _) in enumerate(section) if kind == "h1"), -1)
-        section = section[title + 1:]
-    text = "\n\n".join(content for kind, content in section if kind != "unread")
-    text = NAME_LINE.sub("", text, count=1) if name == "AGENTS.md" else text.replace(AGENTS_LINK, "")
-    if any(TEXT.search(line) and not (line.lstrip().startswith("TODO") and any(placeholders(line)))
-           for line in text.splitlines()):
-        return True
-    return None if any(kind == "unread" for kind, _ in section) else False
+def description_lines(name: str, lines: list[str]) -> Iterator[str]:
+    """The lines where the description belongs, without the template's own."""
+    inside = False
+    for line in lines:
+        if not inside:
+            inside = line == "## Project" if name == "AGENTS.md" else line.startswith("# ")
+        elif line.startswith("## "):
+            return
+        elif line != AGENTS_LINK and not line.startswith("Name: `"):
+            yield line
 
 
 def placeholders(text: str) -> Iterator[tuple[int, str]]:
-    """Line number and text of every TODO placeholder, including those of earlier template versions. A line with
-    several placeholders comes once for each. Code blocks count too (E-028, item 5). Inline code only mentions the
-    word, unless it is all of a labeled value, as in - Test: `TODO`."""
+    """Line number and text of every TODO placeholder, including those of the v0.1.0 template."""
     for number, line in enumerate(text.removeprefix("\ufeff").splitlines(), 1):
-        bare = EMPHASIS.sub("", line)
-        labeled = CODE_VALUE.fullmatch(bare)
-        code = labeled["code"].strip() if labeled else ""
-        bare = labeled["label"] + code if code.startswith("TODO") else CODE.sub("`", bare)
-        for _ in PLACEHOLDER.finditer(bare):
-            yield number, line.strip()
+        if PLACEHOLDER.fullmatch(line.rstrip()):
+            yield number, line.rstrip()
 
 
 # Reading answers
@@ -227,30 +119,18 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
         raise ValueError("an answer is required" + (" (or skip, or todo)" if todo else " (or skip)"))
     if any(unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") for c in answer):
         raise ValueError("use a single line without control characters")
-    word = answer.lower()
+    word = answer.strip("`").lower()
     if word == TODO and not todo:
         raise ValueError("adopt writes no TODO placeholders; use skip, and the report lists the item")
     if word in (SKIP, TODO) or (word == NONE and fact.none):
         return word
     if fact is COMMITS and word in ("user", "me", "agent"):
         return "user" if word == "me" else word
-    if fact is DESCRIPTION:
-        kind, visible = next(iter(blocks(answer)), ("text", ""))
-        if kind != "text":
-            raise ValueError("start with plain text, not with a heading, a code block, a quote, or HTML")
-    elif fact in (COMMITS, FORMAL_AREAS):  # Markdown after the label
-        visible = blocks(f"Rule: {answer}")[0][1].removeprefix("Rule:")
-    else:
-        visible = answer
-    if not TEXT.search(visible):
+    if not TEXT.match(answer):
         raise ValueError("this has no visible text")
-    # The line the template writes, as doctor will read it.
-    line = answer
-    if fact in COMMANDS:
-        line = f"- {fact.option[2:]}: " + (answer if "`" in answer else f"`{answer}`")
-    elif fact.label_pattern:
-        line = f"- {fact.label_pattern}: {answer}"
-    if any(placeholders(line)):
+    if fact is DESCRIPTION and BLOCK_START.match(answer):
+        raise ValueError("start with plain text, not with a heading, a code block, or HTML")
+    if answer.lstrip("`").startswith("TODO:"):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
     return answer
 

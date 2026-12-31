@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -516,8 +517,9 @@ def test_doctor_after_committed_adoption(env: Env, capfd: pytest.CaptureFixture[
 
 
 def facts_listed(out: str) -> list[str]:
-    block = out.split("Project facts still to fill in", 1)[1].split("\n\n")[0]
-    return [line.strip() for line in block.splitlines()[1:]]
+    block = out.split("Project facts not in the standard format", 1)[1].split("\n\n")[0]
+    lines = [line.strip() for line in block.splitlines()[1:]]
+    return [line if re.match(r"\S+:\d+: ", line) else line.split(" (")[0] for line in lines]
 
 
 AGENTS_FACTS = ["description", "build command", "test command", "run command", "lint and format command",
@@ -530,17 +532,18 @@ def test_missing_facts_reported_without_placeholders(env: Env, capfd: pytest.Cap
     assert code == 0
     assert facts_listed(out) == [*(f"AGENTS.md: {name}" for name in AGENTS_FACTS), "README.md: description"]
     for name in ["AGENTS.md", "README.md"]:
-        assert "TODO" not in (repo / name).read_text(encoding="utf-8")
+        assert not list(facts.placeholders((repo / name).read_text(encoding="utf-8")))
 
 
-def test_facts_in_existing_files_are_not_reported(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
-    agents = ("# App\n\n## Project\n\nAn app.\n\n## Commands\n\n- **Build**: `make`\n- Run tests: `make test`\n"
+def test_only_facts_not_in_the_standard_format_are_reported(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    agents = ("# App\n\n## Project\n\nAn app.\n\n## Commands\n\n- Build: `make`\n- Test: `make test`\n"
               "- Lint: TODO\n\n## Rules\n\n- The user makes every commit.\n")
     repo = make_repo(env, {"README.md": "# App\n\nAn app.\n", "AGENTS.md": agents})
     _, out, _ = run_adopt(env, repo, capfd)
     assert facts_listed(out) == ["AGENTS.md: run command", "AGENTS.md: who makes commits",
                                  "AGENTS.md: areas that always need extra care",
                                  "AGENTS.md:11: - Lint: TODO"]
+    assert "AGENTS.md: run command (- Run: `<command>`, or none)\n" in out
     assert (repo / "AGENTS.md").read_text(encoding="utf-8") == agents
 
 
@@ -548,16 +551,6 @@ def test_todo_is_not_a_description(env: Env, capfd: pytest.CaptureFixture[str]) 
     repo = make_repo(env, {"README.md": "# App\n\nTODO\n"})
     _, out, _ = run_adopt(env, repo, capfd)
     assert facts_listed(out)[-2:] == ["README.md: description", "README.md:3: TODO"]
-
-
-def test_facts_that_could_not_be_checked_are_reported(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
-    agents = "# App\n\n## Project\n\nAn app.\n\n## Commands\n\n```\n- Run: example\n```\n\n- Test: `make test`\n"
-    repo = make_repo(env, {"README.md": "# App\n\n<p>An app.</p>\n", "AGENTS.md": agents})
-    _, out, _ = run_adopt(env, repo, capfd)
-    assert facts_listed(out) == [*(f"AGENTS.md: {name} (could not check)" for name in AGENTS_FACTS
-                                   if name not in ("description", "test command")),
-                                 "README.md: description (could not check)"]
-    assert f"Could not check: {facts.UNREAD_NOTE}. Check these by hand." in out
 
 
 def test_long_placeholder_list_hides_no_fact(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
@@ -582,7 +575,7 @@ def test_terminal_adoption_adds_no_starter(env: Env, monkeypatch: pytest.MonkeyP
         assert not (repo / name).exists()
     assert "# Python\n" in (repo / ".gitignore").read_text(encoding="utf-8")
     text = (repo / "AGENTS.md").read_text(encoding="utf-8")
-    assert "\nAn app.\n" in text and "uv run" not in text and "TODO" not in text
+    assert "\nAn app.\n" in text and "uv run" not in text and not list(facts.placeholders(text))
     assert facts_listed(out) == [*(f"AGENTS.md: {name}" for name in AGENTS_FACTS[1:]), "README.md: description",
                                  "LICENSE: copyright holder"]
 
@@ -616,9 +609,8 @@ BOOST = ("Boost Software License - Version 1.0 - August 17th, 2003\n\nPermission
     (f"MIT License\n\nCopyright (c) Ann\n\n{MIT_TERMS}", False),
     (f"MIT License\n\n{MIT_TERMS}", True),
     *((f"MIT License\n\n{line}\n\n{MIT_TERMS}", True) for line in [
-        "Copyright (c)", "Copyright", "Copyright (c) 2024", "Copyright (c) 2020-2024", "Copyright (c) [year] [fullname]"]),
-    *((f"MIT License\n\n{line}\n\n{MIT_TERMS}", False) for line in [
-        "Copyright (C) 2020-2024, Ann", "Copyright \N{COPYRIGHT SIGN} 2024 Ann", "\N{COPYRIGHT SIGN} Ann", "(c) 2024 Ann"]),
+        "Copyright (c)", "Copyright (c) 2024", "Copyright (c) [year] [fullname]"]),
+    (f"MIT License\n\nCopyright (c) 2020-2024 Ann\n\n{MIT_TERMS}", False),
 ])
 def test_copyright_holder_applies_to_mit_only(license_text: str, reported: bool, env: Env,
                                               capfd: pytest.CaptureFixture[str]) -> None:

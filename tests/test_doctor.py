@@ -653,167 +653,64 @@ def test_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> 
     edit_file(project / "AGENTS.md", "- Test: TODO: add the command, or none.", "- Test: `make test`\n- Build: none")
     edit_file(project / "AGENTS.md", "\n\n## Where", "\n- Commits: the user makes them.\n- Always formal tier: payments\n\n## Where")
     _, out, checks = run_doctor(project, capfd)
-    assert "placeholder [" not in out and "Skipped" not in out
-    assert has(checks, "PASS", "No TODO placeholders or skipped items left")
+    assert "placeholder [" not in out and "Skipped" not in out and "Not in the standard" not in out
+    assert has(checks, "PASS", "The project facts are in the standard format")
 
 
-@pytest.mark.parametrize("key, name, line, filled", [
-    ("commits", "AGENTS.md", "- Commits: made by the user.", True),
-    ("commits", "AGENTS.md", "- The user makes every commit.", False),
-    ("commits", "AGENTS.md", "- Always formal tier: anything the agent commits", False),
-    ("commits", "AGENTS.md", "- Never commit secrets or credentials.", False),
-    ("formal_areas", "AGENTS.md", "- Run: `make formal-proof`", False),
-    ("formal_areas", "AGENTS.md", "- Always formal tier: commit signing", True),
-    ("formal_areas", "AGENTS.md", "- Commits: agent, except formal tasks", False),
-    ("run_command", "AGENTS.md", "- Run tests: `make test`", False),
-    ("run_command", "AGENTS.md", "- **Run**: `make run`", True),
-    ("run_command", "AGENTS.md", "- Run:", False),
-    ("test_command", "AGENTS.md", "- Run tests: `make test`", True),
-    ("test_command", "AGENTS.md", "- Test data: in fixtures/", False),
-    ("build_command", "AGENTS.md", "- Build (release): `make`", True),
-    ("build_command", "AGENTS.md", "- Build artifacts: in out/", False),
-    ("lint_command", "AGENTS.md", "- Lint: `make lint`", True),
-    ("lint_command", "AGENTS.md", "- Lint and format: none", True),
-    ("test_command", "AGENTS.md", "- **Test:**", False),
-    ("test_command", "AGENTS.md", "- **Test:** `make test`", True),
-    ("commits", "AGENTS.md", "- **Commits:** the user makes them.", True),
-    ("commits", "AGENTS.md", "- **Commits**:", False),
-    ("commits", "AGENTS.md", "- Commits: <!-- decide who commits -->", False),
-    ("run_command", "AGENTS.md", "- Run: <!-- later -->", False),
-    ("run_command", "AGENTS.md", "- Run: `make run` <!-- or docker -->", True),
-])
-def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: bool) -> None:
-    fact = next(fact for fact in facts.FACTS if fact.key == key)
-    assert fact.find(name, f"# Demo\n\n{line}\n") is filled
-
-
-@pytest.mark.parametrize("text, found", [
-    ("Run: `make run`\n", True),
-    ("- Commands\n  - Run: `make run`\n", True),
-    ("- Run:\n  `make run`\n", True),
-    ("- Run:\n  `echo 'Status: ready'`\n", True),
-    ("Run:\nTest: `make test`\n", False),
-    ("- Test: `grep '<!--' x`\n- Run: `make run`\n", True),
-    ("```\n- Run: example\n```\n\n- Run: `make run`\n", True),
-    ("## Run: the basics\n", False),
-    ("<!-- - Run: x -->\n", False),
-    ("```md\n- Run: example\n```\n", None),
-    ("- Run:\n\n  ```sh\n  make run\n  ```\n", None),
-    ("    - Run: example\n", None),
-    ("> - Run: example\n", None),
-    ("| Task | Command |\n|---|---|\n| Run | `make run` |\n", None),
-    ("<ul><li>Run: make</li></ul>\n", None),
+@pytest.mark.parametrize("key, line, present", [
+    ("run_command", "- Run: `make run`", True), ("run_command", "- Run: none", True),
+    ("run_command", "- Run:", False), ("run_command", "Run: `make run`", False),
+    ("run_command", "- Run the app: `make run`", False), ("run_command", "  - Run: `make run`", False),
+    ("lint_command", "- Lint and format: `make lint`", True), ("lint_command", "- Lint: `make lint`", True),
+    ("lint_command", "- Format: `make format`", False),
+    ("commits", "- Commits: the user makes them.", True), ("commits", "- The user makes every commit.", False),
+    ("formal_areas", "- Always formal tier: payments", True),
 ])
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_command_in_other_markdown_could_not_be_checked(text: str, found: bool | None, newline: str) -> None:
-    fact = next(fact for fact in facts.FACTS if fact.key == "run_command")
-    assert fact.find("AGENTS.md", f"# Demo\n\n{text}".replace("\n", newline)) is found
+def test_labeled_facts_in_the_standard_format(key: str, line: str, present: bool, newline: str) -> None:
+    fact = next(fact for fact in facts.FACTS if fact.key == key)
+    assert fact.missing("AGENTS.md", f"# Demo\n\n{line}\n".replace("\n", newline)) != present
 
 
-def test_doctor_warns_about_what_it_could_not_check(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
-    args = options(run="skip", formal_areas="skip")
+AGENTS_START = "# demo\n\nProject instructions for AI agents.\n\n"
+
+
+@pytest.mark.parametrize("name, text, present", [
+    ("AGENTS.md", AGENTS_START + "## Project\n\nName: `demo`\n\nCounts words.\n\n## Commands\n", True),
+    ("AGENTS.md", AGENTS_START + "## Project\n\nName: `demo`\n\n## Commands\n\nUse make.\n", False),
+    ("AGENTS.md", AGENTS_START + "## Project\n\nName: `demo`\n\nTODO: describe the project.\n", False),
+    ("AGENTS.md", AGENTS_START, False),
+    ("README.md", "# demo\n\nCounts words.\n\n## Install\n", True),
+    ("README.md", f"# demo\n\n{facts.AGENTS_LINK}\n\n## Install\n\nUse make.\n", False),
+    ("README.md", "# demo\n\nTODO\n", False),
+])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_description_in_the_standard_format(name: str, text: str, present: bool, newline: str) -> None:
+    assert facts.DESCRIPTION.missing(name, text.replace("\n", newline)) != present
+
+
+def test_facts_an_agent_reworded_are_reported(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    args = options(run="make run", formal_areas="none")
     assert newproj("new", "demo", "--no-remote", *args, "--template-path", str(env.template)) == 0
     capfd.readouterr()
-    agents = env.work / "demo" / "AGENTS.md"
-    edit_file(agents, "## Environment\n", "```\n- Run: example\n```\n\n- Always formal tier: payments\n\n## Environment\n")
-    code, out, checks = run_doctor(env.work / "demo", capfd)
+    project = env.work / "demo"
+    assert has(run_doctor(project, capfd)[2], "PASS", "The project facts are in the standard format")
+    edit_file(project / "AGENTS.md", "- Run: `make run`", "Start it with `make run`.")
+    code, out, checks = run_doctor(project, capfd)
     assert code == 0
-    assert has(checks, "WARN", "Could not check AGENTS.md for a skipped item: run command")
-    assert out.count("skipped item: ") == 1 and "Skipped item" not in out and "No TODO placeholders" not in out
+    assert [message for message in levels(checks, "INFO") if "standard format" in message] == [
+        "Not in the standard format in AGENTS.md: run command"]
+    assert "Standard format: - Run: `<command>`, or none" in out
 
 
-@pytest.mark.parametrize("text, described", [
-    ("## Project\n\nName: `demo`\n\nThis file manager shows two panes.\n", True),
-    ("## Project\n\nGuidelines for the Acme design system.\n\n## Commands\n", True),
-    ("## Project\n\n### Purpose\n\nCounts words.\n", True),
-    ("## Project\n\nName: `demo`\n\n## Commands\n\n- Test: `make test`\n", False),
-    ("## Project\n\n\U0001f680\n", True),
-    ("## Project\n\n  Name: `demo`\n\n## Commands\n", False),
-    ("Counts words.\n\n## Commands\n", False),
-    ("## Project Overview\n\nCounts words.\n", False),
-    ("  ## Project ##\n\nName: `demo`\n\n  ## Commands\n\nUse make.\n", False),
-    ("Project\n-------\n\nCounts words.\n", True),
-    ("## Project\n\n- Name: `demo`\n- Counts words.\n", True),
-    ("## Project\n\nName: `demo`\n\n> Counts words.\n\n## Commands\n", None),
-    ("## Project\n\nName: `demo`\n\n## Commands\n\n```\nmake\n```\n", False),
-    ("```\n## Project\n\nCounts words.\n```\n", False),
-    ("<div>\n<h2>Project</h2>\n<p>Counts words.</p>\n</div>\n", None),
+@pytest.mark.parametrize("line, placeholder", [
+    ("TODO", True), ("TODO: x", True), ("- TODO: x", True), ("- Run: TODO", True), ("- Commits: TODO: say who.", True),
+    ("- Lint and format: TODO (remove if not applicable)", True), ("Copyright (c) TODO: name the holder", True),
+    ("A TODO list app.", False), ("Searches for TODO: comments.", False), ("TODO list app.", False),
+    ("- Lint: `grep -R 'TODO:' src`", False), ("- Finds `TODO` comments", False),
 ])
-@pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_description_in_agents_file(text: str, described: bool | None, newline: str) -> None:
-    text = f"# demo\n\nProject instructions for AI agents.\n\n{text}"
-    assert facts.DESCRIPTION.find("AGENTS.md", text.replace("\n", newline)) is described
-
-
-AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
-
-
-@pytest.mark.parametrize("text, described", [
-    ("", False),
-    ("This file manager shows two panes.\n", True),
-    ("A linter for AGENTS.md files.\n\n## Install\n", True),
-    ("[![CI][ci-badge]][ci-url]\n", True),  # any text counts, by the user's decision
-    (f"{AGENTS_LINK}\n", False),
-    (f"Counts words.\n\n{AGENTS_LINK}\n", True),
-    ("\U0001f680\n", True),
-    ("```\n# install\n```\n", None),
-    ("```\nmake\n```\n\nCounts words.\n", True),
-    ("<p align=\"center\">Counts words.</p>\n\n## Install\n", None),
-    ("<a href=\"u\"><img src=\"ci.svg\"></a>\n\n## Install\n", None),
-    ("<h2>Install</h2>\n\nUse make.\n", False),
-    ("TODO\n", False),
-    ("**TODO:** describe the project.\n", False),
-    ("TODO (the task tracker) exports JSON.\n", True),
-    ("<div><h2>Install</h2></div>\n\nUse make.\n", None),
-    ("[ci]: https://example.com\n", False),
-    ("---\n\n## Install\n\nUse make.\n", False),
-    ("Install\n-------\n\nUse make.\n", False),
-    ("  ## Install\n\nUse make.\n", False),
-    ("<!-- badges\n\nhere -->\n", False),
-    ("  Install\n  ---\n\nUse make.\n", False),
-    ("## About\n\nCounts words.\n", False),
-])
-@pytest.mark.parametrize("title", ["# App", "App\n===", "<h1 align=\"center\">App</h1>", "\ufeff# App",
-                                   "---\ntitle: App\n---\n\n# App"])
-@pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_description_in_readme(title: str, text: str, described: bool | None, newline: str) -> None:
-    assert facts.DESCRIPTION.find("README.md", f"{title}\n\n{text}".replace("\n", newline)) is described
-
-
-@pytest.mark.parametrize("line", [
-    "**TODO:** describe the project.", "- **Run:** TODO: add the command.", "- __Run__: *TODO*", "* TODO: x",
-    "> - Test: TODO", "> TODO: x", "- [ ] TODO: x", "## TODO", "<!-- TODO: x -->", "<!-- TODO -->", "# TODO(ann): x",
-    "// TODO: x", "2. TODO", "TODO.", "- [x] TODO: x", "- [x] TODO", "<strong>TODO: x</strong>", "<b>TODO</b>",
-    "- Run: make  # TODO(ann): x", "- Lint: TODO (remove if not applicable)",
-    "- Build: `TODO`", "- **Test:** `TODO: add the test command`", "- Lint and format: `TODO(ann)`.",
-    "- Run tests: `TODO`", "- Test: `` TODO: x ``", "- Build (release): `TODO`", "# TODO(ann) fix",
-])
-def test_markup_does_not_hide_a_placeholder(line: str) -> None:
-    assert list(facts.placeholders(f"{line}\n")) == [(1, line)]
-
-
-def test_text_between_rules_is_not_front_matter() -> None:
-    text = "---\n\n# App\n\n> Counts words.\n\n---\n\n## Install\n"
-    assert facts.DESCRIPTION.find("README.md", text) is None
-
-
-def test_every_placeholder_in_a_line_is_reported() -> None:
-    line = "TODO: document setup. TODO: document testing."
-    assert list(facts.placeholders(f"{line}\n")) == [(1, line), (1, line)]
-
-
-@pytest.mark.parametrize("line", ["A TODO list app.", "- Finds `TODO` comments", "`TODO:` marks a gap", "- TODOS: x",
-                                  "- TODO_FILE: x", "Keep it as a TODO", "Syncs TODO (org-mode) files",
-                                  "TODO (the task tracker) exports JSON.", "- Markers: `TODO`", "- Run: `TODO-check`",
-                                  "- Lint: `grep -R 'TODO:' src`", "Finds ``TODO: x`` comments"])
-def test_a_mention_is_not_a_placeholder(line: str) -> None:
-    assert list(facts.placeholders(f"{line}\n")) == []
-
-
-@pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_placeholders_in_code_examples_are_reported(newline: str) -> None:
-    text = "```md\nTODO: call Alex\n```\n\n    ```\n\nTODO: one\n\n    ```\n"
-    assert list(facts.placeholders(text.replace("\n", newline))) == [(2, "TODO: call Alex"), (7, "TODO: one")]
+def test_placeholders_in_the_standard_format(line: str, placeholder: bool) -> None:
+    assert list(facts.placeholders(f"# Demo\n{line}\n")) == ([(2, line)] if placeholder else [])
 
 
 @pytest.mark.parametrize("key, name, label", [("description", "README.md", "description"),

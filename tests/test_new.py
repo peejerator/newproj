@@ -492,8 +492,7 @@ def test_input_that_ends_lists_the_missing_options(env: Env, monkeypatch: pytest
     assert not (env.work / "demo").exists()
 
 
-@pytest.mark.parametrize("answer", ["---", "***", "= =", "```", "~~~ sh", "# Title", "##", "<!-- none", "<div>", "[a]: b",
-                                    "<!-- none -->", "&nbsp;", "[](https://x)", "> quote"])
+@pytest.mark.parametrize("answer", ["---", "***", "= =", "```", "~~~ sh", "# Title", "##", "<!-- none -->", "<div>"])
 def test_description_without_visible_text_is_refused(answer: str, env: Env, capfd: pytest.CaptureFixture[str]) -> None:
     assert new_bare(env, *python_options(description="x"), f"--description={answer}") == 1
     assert "--description: " in capfd.readouterr().err
@@ -501,7 +500,7 @@ def test_description_without_visible_text_is_refused(answer: str, env: Env, capf
 
 
 @pytest.mark.parametrize("option", ["--commits", "--formal-areas"])
-@pytest.mark.parametrize("answer", ["<!-- decide later -->", "---", "&nbsp;"])
+@pytest.mark.parametrize("answer", ["<!-- decide later -->", "---"])
 def test_rule_without_visible_text_is_refused(option: str, answer: str, env: Env,
                                               capfd: pytest.CaptureFixture[str]) -> None:
     assert new_bare(env, *python_options(description="x"), f"{option}={answer}") == 1
@@ -510,12 +509,11 @@ def test_rule_without_visible_text_is_refused(option: str, answer: str, env: Env
 
 
 @pytest.mark.parametrize("key, answer, accepted", [
-    ("build_command", "`TODO`", False), ("build_command", "TODO: later", False), ("commits", "TODO (later)", False), ("commits", "`TODO`", False),
-    ("formal_areas", "TODO: later", False), ("description", "TODO: later", False),
-    ("lint_command", "grep -R 'TODO:' src", True), ("run_command", "TODO-check", True),
-    ("commits", "the user, after resolving each `TODO:`", True),
+    ("build_command", "TODO: later", False), ("build_command", "`TODO: later`", False), ("commits", "TODO: later", False),
+    ("description", "TODO: later", False), ("description", "Searches for TODO: comments.", True),
+    ("lint_command", "grep -R 'TODO:' src", True),
 ])
-def test_only_answers_that_write_a_placeholder_are_refused(key: str, answer: str, accepted: bool) -> None:
+def test_only_answers_that_are_placeholders_are_refused(key: str, answer: str, accepted: bool) -> None:
     fact = next(fact for fact in facts.FACTS if fact.key == key)
     if accepted:
         assert facts.parse_text(fact, answer) == answer
@@ -526,11 +524,11 @@ def test_only_answers_that_write_a_placeholder_are_refused(key: str, answer: str
 
 @pytest.mark.parametrize("answer", ["`demo` counts words.", "**Fast** word counts", "\U0001f680", "#1 word counter",
                                     "[Words](https://x) counter", "<5 ms word counts", "- counts words",
-                                    "TODO (the task tracker) exports JSON."])
+                                    "TODO (the task tracker) exports JSON.", "Searches for TODO: comments."])
 def test_accepted_descriptions_are_recognized(answer: str) -> None:
     assert facts.parse_text(facts.DESCRIPTION, answer) == answer
-    assert facts.DESCRIPTION.find("README.md", f"# demo\n\n{answer}\n")
-    assert facts.DESCRIPTION.find("AGENTS.md", f"# demo\n\n## Project\n\nName: `demo`\n\n{answer}\n")
+    assert not facts.DESCRIPTION.missing("README.md", f"# demo\n\n{answer}\n")
+    assert not facts.DESCRIPTION.missing("AGENTS.md", f"# demo\n\n## Project\n\nName: `demo`\n\n{answer}\n")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="PowerShell")

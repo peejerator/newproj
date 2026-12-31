@@ -41,6 +41,7 @@ At the start of every session, read and follow `docs/AGENT_PROTOCOL.md`.
 ## Conventions
 
 - LF line endings everywhere (`.gitattributes`).
+- Standard format, checked by `newproj doctor`: keep the description under `## Project` here and below the title in `README.md`, and keep these items here as single lines that start with exactly `- Build: `, `- Test: `, `- Run: `, `- Lint and format: ` (or `- Lint: `), `- Commits: `, and `- Always formal tier: `. The value is `none` where nothing applies, and starts with `TODO:` while it is open.
 - Template-managed files (`docs/AGENT_PROTOCOL.md`, `docs/PROMPTS.md`, `.githooks/`, and the skills under `.agents/skills/` and `.claude/skills/` other than `project-*` skills) change only through template updates: never edit them by hand, and exclude them from formatters and linters.
 {%- if starter %}
 - Python: src layout (`src/{{ package }}/`), tests in `tests/` with pytest, ruff for lint and format. Ruff excludes the template-managed files.
