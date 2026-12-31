@@ -523,11 +523,20 @@ def test_only_answers_that_are_placeholders_are_refused(key: str, answer: str, a
 
 
 @pytest.mark.parametrize("fact, answer", [
-    (facts.DESCRIPTION, "- Run: make run"), (facts.DESCRIPTION, "Name: `Acme Sync`"), (facts.COPYRIGHT_HOLDER, "37"),
+    (facts.DESCRIPTION, "- Run: make run"), (facts.DESCRIPTION, "Name: `Acme Sync`"), (facts.COPYRIGHT_HOLDER, "1984"),
+    (facts.COMMANDS[2], "`make run`"), (facts.COMMANDS[2], "``make run``"), (facts.COMMANDS[2], "`printf \"echo yes\"`"),
 ])
 def test_answers_doctor_would_misread_are_refused(fact: facts.Fact, answer: str) -> None:
     with pytest.raises(ValueError):
         facts.parse_text(fact, answer)
+
+
+@pytest.mark.parametrize("fact, answer", [
+    (facts.COPYRIGHT_HOLDER, "37"), (facts.COPYRIGHT_HOLDER, "1984 Inc"), (facts.COMMANDS[2], "`a` && `b`"),
+    (facts.COMMANDS[2], "echo `date`"),
+])
+def test_unusual_answers_are_kept(fact: facts.Fact, answer: str) -> None:
+    assert facts.parse_text(fact, answer) == answer
 
 
 @pytest.mark.parametrize("answer", ["`demo` counts words.", "**Fast** word counts", "\U0001f680", "#1 word counter",

@@ -31,6 +31,8 @@ LABELS = ("Build", "Test", "Run", *LINT_LABELS, "Format", "Commits", "Always for
 PLACEHOLDER = re.compile(rf"(?:- )?(?:(?:{'|'.join(LABELS)}): |Copyright \(c\) )?"
                          r"TODO(?::.*| \(remove if not applicable\))?")
 AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
+# Not only a year, and not the blank of a license form.
+HOLDER_LINE = re.compile(r"Copyright \(c\) (?!(?:\d{4}(?:-\d{4})?,?)$)(?!.*\[fullname\]).+")
 MIT_CONDITION = "The above copyright notice and this permission notice shall be included"
 
 TEXT = re.compile(r"(?!<!--).*[^\s=*_-]")  # not only Markdown punctuation such as `---`, or a comment
@@ -57,8 +59,7 @@ class Fact:
         if not todo_counts:
             lines = [line for line in lines if not PLACEHOLDER.fullmatch(line)]
         if name == "LICENSE":
-            return MIT_CONDITION in text and not any(re.match(r"Copyright \(c\) .*[^\W\d_]", line)
-                                                     and "[fullname]" not in line for line in lines)
+            return MIT_CONDITION in text and not any(HOLDER_LINE.fullmatch(line) for line in lines)
         if self.labels:
             return not any(line.startswith(f"- {label}: ") for line in lines for label in self.labels)
         return not any(TEXT.match(line) for line in description_lines(name, lines))
@@ -136,9 +137,11 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
                                 or not any(description_lines("AGENTS.md", ["## Project", answer]))):
         raise ValueError("this reads as another line of AGENTS.md; describe the project in plain text")
     if fact is COPYRIGHT_HOLDER and fact.missing("LICENSE", f"Copyright (c) {answer}\n{MIT_CONDITION}"):
-        raise ValueError("give the name of a person or organization")
+        raise ValueError("give a name, not only a year")
     if PLACEHOLDER.fullmatch(answer.strip("`")):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
+    if fact in COMMANDS and re.fullmatch(r"(`+)[^`]+\1", answer):
+        raise ValueError("leave out the backticks around the command; for a command substitution, use $(...)")
     return answer
 
 

@@ -25,10 +25,10 @@ At the start of every session, read and follow `docs/AGENT_PROTOCOL.md`.
 {%- for label, answer in [('Build', build_command), ('Test', test_command), ('Run', run_command), ('Lint and format', lint_command)] if answer != 'skip' %}
 {%- if answer == 'todo' %}
 - {{ label }}: TODO: add the command, or none.
-{%- elif answer == 'none' or (answer.startswith('`') and answer.endswith('`') and answer.count('`') == 2) %}
-- {{ label }}: {{ answer }}
+{%- elif answer == 'none' %}
+- {{ label }}: none
 {%- elif '`' in answer %}
-{%- set ticks = '```' if '``' in answer else '``' %}
+{%- set ticks = '`' * (answer | regex_findall('`+') | map('length') | max + 1) %}
 - {{ label }}: {{ ticks }} {{ answer }} {{ ticks }}
 {%- else %}
 - {{ label }}: `{{ answer }}`

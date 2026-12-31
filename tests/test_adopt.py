@@ -612,6 +612,7 @@ BOOST = ("Boost Software License - Version 1.0 - August 17th, 2003\n\nPermission
     *((f"MIT License\n\n{line}\n\n{MIT_TERMS}", True) for line in [
         "Copyright (c)", "Copyright (c) 2024", "Copyright (c) [year] [fullname]"]),
     (f"MIT License\n\nCopyright (c) 2020-2024 Ann\n\n{MIT_TERMS}", False),
+    (f"MIT License\n\nCopyright (c) 37\n\n{MIT_TERMS}", False),
     (f"MIT License\n\nCopyright (c) Acme [US], LLC\n\n{MIT_TERMS}", False),
     (f"MIT License\n\nCopyright (c) TODO: name the holder.\n\n{MIT_TERMS}", True),
 ])
