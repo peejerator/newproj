@@ -63,6 +63,12 @@ def shown(path: Path) -> str:
     return quoted(str(path))
 
 
+def change_directory(path: Path) -> str:
+    # PowerShell's cd reads square brackets, even quoted, as a pattern.
+    command = "Set-Location -LiteralPath" if os.name == "nt" and re.search(r"[\[\]]", str(path)) else "cd"
+    return f"{command} {shown(path)}"
+
+
 def command_line(args: list[str]) -> str:
     return " ".join(quoted(arg) for arg in args)
 
@@ -200,7 +206,7 @@ def print_unlocked(args: argparse.Namespace, owner: str, target: Path) -> None:
     print(f"newproj new: uv lock did not create uv.lock, so nothing was committed. "
           f"The project files are in {shown(target)}.", file=sys.stderr)
     print("Once the cause is fixed, finish with:", file=sys.stderr)
-    print(f"  cd {shown(target)}", file=sys.stderr)
+    print(f"  {change_directory(target)}", file=sys.stderr)
     for step in steps:
         print(f"  {command_line(step)}", file=sys.stderr)
 
@@ -239,7 +245,7 @@ def publish(args: argparse.Namespace, owner: str, target: Path) -> int:
     print(f"\nThe remote setup failed. The local project at {shown(target)} is complete and committed.",
           file=sys.stderr)
     print("To finish the remote setup, run:", file=sys.stderr)
-    print(f"  cd {shown(target)}", file=sys.stderr)
+    print(f"  {change_directory(target)}", file=sys.stderr)
     for step in steps:
         print(f"  {command_line(step)}", file=sys.stderr)
     if not has_origin:

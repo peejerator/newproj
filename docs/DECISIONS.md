@@ -245,3 +245,24 @@ Between releases, `pyproject.toml` has the next version with the suffix `.dev0`,
 ### Consequences
 
 Without `--template-path`, `newproj new` and `newproj adopt` from an unreleased checkout stop with an error and write nothing. Development uses `--template-path` as before (E-002).
+
+## D-011: A Markdown parser for doctor and adopt
+
+Date: 2026-12-31
+Status: Accepted
+
+### Context
+
+`newproj doctor` and `newproj adopt` look for project facts in Markdown files (E-028). Text patterns could not tell a fact from an example in a code block, and could not tell when they were looking at Markdown they did not understand, so they failed silently.
+
+### Decision
+
+`newproj` depends on `markdown-it-py` (`>=4,<5`), approved by the user on 2026-12-31. Facts count in headings, paragraphs, and list items; where other Markdown could hold a missing fact, the report says that it could not be checked. TODO placeholders are still found line by line, because they are reported everywhere.
+
+### Consequences
+
+The tool installs two more pure Python packages, `markdown-it-py` and its dependency `mdurl`. `state.py` and everything else copied into generated projects still use only the standard library.
+
+### Supersedes
+
+The second sentence of D-002, item 2 (Copier as the only runtime dependency). The rest of D-002 stays.

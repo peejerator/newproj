@@ -684,7 +684,39 @@ def test_todo_and_skipped_items(env: Env, capfd: pytest.CaptureFixture[str]) -> 
 ])
 def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: bool) -> None:
     fact = next(fact for fact in facts.FACTS if fact.key == key)
-    assert fact.missing(name, f"# Demo\n\n{line}\n") != filled
+    assert fact.find(name, f"# Demo\n\n{line}\n") is filled
+
+
+@pytest.mark.parametrize("text, found", [
+    ("Run: `make run`\n", True),
+    ("- Commands\n  - Run: `make run`\n", True),
+    ("- Test: `grep '<!--' x`\n- Run: `make run`\n", True),
+    ("```\n- Run: example\n```\n\n- Run: `make run`\n", True),
+    ("## Run: the basics\n", False),
+    ("<!-- - Run: x -->\n", False),
+    ("```md\n- Run: example\n```\n", None),
+    ("- Run:\n\n  ```sh\n  make run\n  ```\n", None),
+    ("    - Run: example\n", None),
+    ("> - Run: example\n", None),
+    ("| Task | Command |\n|---|---|\n| Run | `make run` |\n", None),
+    ("<ul><li>Run: make</li></ul>\n", None),
+])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_command_in_other_markdown_could_not_be_checked(text: str, found: bool | None, newline: str) -> None:
+    fact = next(fact for fact in facts.FACTS if fact.key == "run_command")
+    assert fact.find("AGENTS.md", f"# Demo\n\n{text}".replace("\n", newline)) is found
+
+
+def test_doctor_warns_about_what_it_could_not_check(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    args = options(run="skip", formal_areas="skip")
+    assert newproj("new", "demo", "--no-remote", *args, "--template-path", str(env.template)) == 0
+    capfd.readouterr()
+    agents = env.work / "demo" / "AGENTS.md"
+    edit_file(agents, "## Environment\n", "```\n- Run: example\n```\n\n- Always formal tier: payments\n\n## Environment\n")
+    code, out, checks = run_doctor(env.work / "demo", capfd)
+    assert code == 0
+    assert has(checks, "WARN", "Could not check AGENTS.md for a skipped item: run command")
+    assert out.count("skipped item: ") == 1 and "Skipped item" not in out and "No TODO placeholders" not in out
 
 
 @pytest.mark.parametrize("text, described", [
@@ -698,11 +730,18 @@ def test_filled_in_items_are_recognized(key: str, name: str, line: str, filled: 
     ("## Project Overview\n\nCounts words.\n", False),
     ("  ## Project ##\n\nName: `demo`\n\n  ## Commands\n\nUse make.\n", False),
     ("Project\n-------\n\nCounts words.\n", True),
+    ("## Project\n\n- Name: `demo`\n- Counts words.\n", True),
+    ("## Project\n\nName: `demo`\n\n> Counts words.\n\n## Commands\n", None),
+    ("## Project\n\nName: `demo`\n\n## Commands\n\n```\nmake\n```\n", False),
+    ("```\n## Project\n\nCounts words.\n```\n", False),
 ])
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_description_in_agents_file(text: str, described: bool, newline: str) -> None:
+def test_description_in_agents_file(text: str, described: bool | None, newline: str) -> None:
     text = f"# demo\n\nProject instructions for AI agents.\n\n{text}"
-    assert facts.DESCRIPTION.missing("AGENTS.md", text.replace("\n", newline)) != described
+    assert facts.DESCRIPTION.find("AGENTS.md", text.replace("\n", newline)) is described
+
+
+AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
 
 
 @pytest.mark.parametrize("text, described", [
@@ -710,10 +749,16 @@ def test_description_in_agents_file(text: str, described: bool, newline: str) ->
     ("This file manager shows two panes.\n", True),
     ("A linter for AGENTS.md files.\n\n## Install\n", True),
     ("[![CI][ci-badge]][ci-url]\n", True),  # any text counts, by the user's decision
-    (f"{facts.AGENTS_LINK}\n", False),
-    (f"Counts words.\n\n{facts.AGENTS_LINK}\n", True),
+    (f"{AGENTS_LINK}\n", False),
+    (f"Counts words.\n\n{AGENTS_LINK}\n", True),
     ("\U0001f680\n", True),
-    ("```\n# install\n```\n", True),
+    ("```\n# install\n```\n", None),
+    ("```\nmake\n```\n\nCounts words.\n", True),
+    ("<p align=\"center\">Counts words.</p>\n\n## Install\n", None),
+    ("<a href=\"u\"><img src=\"ci.svg\"></a>\n\n## Install\n", None),
+    ("<h2>Install</h2>\n\nUse make.\n", False),
+    ("<div><h2>Install</h2></div>\n\nUse make.\n", None),
+    ("[ci]: https://example.com\n", False),
     ("---\n\n## Install\n\nUse make.\n", False),
     ("Install\n-------\n\nUse make.\n", False),
     ("  ## Install\n\nUse make.\n", False),
@@ -724,8 +769,8 @@ def test_description_in_agents_file(text: str, described: bool, newline: str) ->
 @pytest.mark.parametrize("title", ["# App", "App\n===", "<h1 align=\"center\">App</h1>", "\ufeff# App",
                                    "---\ntitle: App\n---\n\n# App"])
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_description_in_readme(title: str, text: str, described: bool, newline: str) -> None:
-    assert facts.DESCRIPTION.missing("README.md", f"{title}\n\n{text}".replace("\n", newline)) != described
+def test_description_in_readme(title: str, text: str, described: bool | None, newline: str) -> None:
+    assert facts.DESCRIPTION.find("README.md", f"{title}\n\n{text}".replace("\n", newline)) is described
 
 
 @pytest.mark.parametrize("line", [
@@ -736,6 +781,11 @@ def test_description_in_readme(title: str, text: str, described: bool, newline: 
 ])
 def test_markup_does_not_hide_a_placeholder(line: str) -> None:
     assert list(facts.placeholders(f"{line}\n")) == [(1, line)]
+
+
+def test_every_placeholder_in_a_line_is_reported() -> None:
+    line = "TODO: document setup. TODO: document testing."
+    assert list(facts.placeholders(f"{line}\n")) == [(1, line), (1, line)]
 
 
 @pytest.mark.parametrize("line", ["A TODO list app.", "- Finds `TODO` comments", "`TODO:` marks a gap", "- TODOS: x",

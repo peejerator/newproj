@@ -61,7 +61,7 @@ def test_new_help_hides_template_path(tmp_path: Path) -> None:
 
 def test_no_new_runtime_dependency() -> None:
     pyproject = tomllib.loads((Path(__file__).resolve().parent.parent / "pyproject.toml").read_text("utf-8"))
-    assert pyproject["project"]["dependencies"] == ["copier>=9.18.2,<10"]
+    assert pyproject["project"]["dependencies"] == ["copier>=9.18.2,<10", "markdown-it-py>=4,<5"]
 
 
 @pytest.mark.parametrize("command", ["new", "adopt", "doctor"])

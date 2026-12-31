@@ -42,7 +42,7 @@ Each milestone in `docs/ROADMAP.md` is a standard task. Read only the spec secti
 ## Conventions
 
 - Source in `src/newproj/` (src layout); tests in `tests/`; the Copier template in `template/` with `copier.yml` at the root.
-- Standard library only for anything copied into generated projects (for example `state.py`); `newproj` itself depends only on Copier (D-002).
+- Standard library only for anything copied into generated projects (for example `state.py`); `newproj` itself depends only on Copier and `markdown-it-py` (D-002, D-011).
 - One branch and one pull request per milestone (`docs/ROADMAP.md`). CI must pass on macOS and Windows before merging.
 - LF line endings everywhere (`.gitattributes`).
 - No em dashes or en dashes in prose or generated text.

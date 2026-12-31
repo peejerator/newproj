@@ -492,10 +492,20 @@ def test_input_that_ends_lists_the_missing_options(env: Env, monkeypatch: pytest
     assert not (env.work / "demo").exists()
 
 
-@pytest.mark.parametrize("answer", ["---", "***", "= =", "```", "~~~ sh", "# Title", "##", "<!-- none", "<div>", "[a]: b"])
+@pytest.mark.parametrize("answer", ["---", "***", "= =", "```", "~~~ sh", "# Title", "##", "<!-- none", "<div>", "[a]: b",
+                                    "<!-- none -->", "&nbsp;", "[](https://x)", "> quote"])
 def test_description_without_visible_text_is_refused(answer: str, env: Env, capfd: pytest.CaptureFixture[str]) -> None:
     assert new_bare(env, *python_options(description="x"), f"--description={answer}") == 1
     assert "--description: " in capfd.readouterr().err
+    assert not (env.work / "demo").exists()
+
+
+@pytest.mark.parametrize("option", ["--commits", "--formal-areas"])
+@pytest.mark.parametrize("answer", ["<!-- decide later -->", "---", "&nbsp;"])
+def test_rule_without_visible_text_is_refused(option: str, answer: str, env: Env,
+                                              capfd: pytest.CaptureFixture[str]) -> None:
+    assert new_bare(env, *python_options(description="x"), f"{option}={answer}") == 1
+    assert f"{option}: this has no visible text" in capfd.readouterr().err
     assert not (env.work / "demo").exists()
 
 
@@ -503,8 +513,8 @@ def test_description_without_visible_text_is_refused(answer: str, env: Env, capf
                                     "[Words](https://x) counter", "<5 ms word counts", "- counts words"])
 def test_accepted_descriptions_are_recognized(answer: str) -> None:
     assert facts.parse_text(facts.DESCRIPTION, answer) == answer
-    assert not facts.DESCRIPTION.missing("README.md", f"# demo\n\n{answer}\n")
-    assert not facts.DESCRIPTION.missing("AGENTS.md", f"# demo\n\n## Project\n\nName: `demo`\n\n{answer}\n")
+    assert facts.DESCRIPTION.find("README.md", f"# demo\n\n{answer}\n")
+    assert facts.DESCRIPTION.find("AGENTS.md", f"# demo\n\n## Project\n\nName: `demo`\n\n{answer}\n")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="PowerShell")
@@ -513,6 +523,15 @@ def test_printed_paths_survive_powershell(name: str) -> None:
     line = f"Write-Output {new.quoted(name)}"
     done = subprocess.run(["powershell", "-NoProfile", "-Command", line], capture_output=True, text=True)
     assert done.stdout.strip() == name
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell")
+@pytest.mark.parametrize("name", ["a b", "client[1]", "c[1] $x"])
+def test_printed_cd_works_in_powershell(name: str, tmp_path: Path) -> None:
+    (tmp_path / name).mkdir()
+    line = f"{new.change_directory(tmp_path / name)}; (Get-Location).Path"
+    done = subprocess.run(["powershell", "-NoProfile", "-Command", line], capture_output=True, text=True)
+    assert Path(done.stdout.strip()).name == name
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell")

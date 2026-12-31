@@ -18,7 +18,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from newproj import doctor, facts, source, state
-from newproj.new import HOOKS_PATH, NAME, command_line, shown
+from newproj.new import HOOKS_PATH, NAME, change_directory, command_line, shown
 from newproj.tools import run, which
 
 # Project-owned paths in the template: copier.yml _skip_if_exists (spec section 19.2).
@@ -88,7 +88,7 @@ def ensure_repository(target: Path) -> tuple[Path | None, list[str]]:
         return root, []
     if not interactive():
         return None, [f"{shown(target)} is not a Git repository. To adopt it, initialize one first:\n"
-                      f"      cd {shown(target)}\n      {command_line(INIT)}"]
+                      f"      {change_directory(target)}\n      {command_line(INIT)}"]
     try:
         answer = input(f"{shown(target)} is not a Git repository. Run {command_line(INIT)}? [y/N] ")
     except EOFError:
@@ -338,14 +338,17 @@ def ask_answers() -> dict[str, object]:
 
 
 def unfilled(root: Path) -> list[str]:
-    """The project facts that AGENTS.md, README.md, and LICENSE still lack, one line per file, then their placeholders, so that
-    the limit on the length of the list cuts only placeholders."""
+    """The project facts that AGENTS.md, README.md, and LICENSE still lack or may lack, one line each, then their
+    placeholders, so that the limit on the length of the list cuts only placeholders."""
     lines, placeholders = [], []
     for name in facts.FILES:
         text = doctor.read_text(root / name)
         if text is None:
             continue
-        lines += [f"{name}: {fact.label}" for fact in facts.FACTS if name in fact.files and fact.missing(name, text)]
+        for fact in facts.FACTS:
+            found = fact.find(name, text) if name in fact.files else True
+            if not found:
+                lines.append(f"{name}: {fact.label}" + (" (could not check)" if found is None else ""))
         placeholders += [f"{name}:{number}: {line}" for number, line in facts.placeholders(text)]
     return lines + placeholders
 
@@ -375,6 +378,8 @@ def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks
         print("\nAdoption completed; nothing requires review.")
     if to_fill:
         print(f"\nProject facts still to fill in (not found in these files in the template's form):{listed(to_fill)}")
+        if any(line.endswith(" (could not check)") for line in to_fill):
+            print(f"\n  Could not check: {facts.UNREAD_NOTE}. Check these by hand.")
     print("\nNext steps (newproj adopt did not stage or commit anything):")
     steps = ["Run the bootstrap skill before continuing: /bootstrap in Claude Code, $bootstrap in Codex. "
              "It reconciles AGENTS.md, CLAUDE.md, TASK.md, and HANDOFF.md with this project and works through "

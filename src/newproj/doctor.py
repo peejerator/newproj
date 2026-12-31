@@ -329,7 +329,7 @@ def instruction_files(report: Report, root: Path) -> None:
 
 
 def project_facts(report: Report, root: Path, values: dict[str, str]) -> None:
-    """ERRATA E-028: TODO placeholders, and skipped items the files still lack."""
+    """ERRATA E-028: TODO placeholders, and skipped items the files still lack or may lack."""
     ok = True
     for name in facts.FILES:
         text = read_text(root / name)
@@ -337,11 +337,15 @@ def project_facts(report: Report, root: Path, values: dict[str, str]) -> None:
             report.add("WARN", f"{name}:{number} still has a TODO placeholder", [line])
             ok = False
         for fact in facts.FACTS:
-            # A missing file lacks its skipped items too.
-            if (name in fact.files and values.get(fact.key) == facts.SKIP
-                    and (text is None or fact.missing(name, text))):
+            if name not in fact.files or values.get(fact.key) != facts.SKIP:
+                continue
+            found = text is not None and fact.find(name, text)  # a missing file lacks its skipped items too
+            if found is None:
+                report.add("WARN", f"Could not check {name} for a skipped item: {fact.label}",
+                           [f"Not found, but {facts.UNREAD_NOTE}. Check it by hand.", fact.hint])
+            elif not found:
                 report.add("INFO", f"Skipped item still missing from {name}: {fact.label}", [fact.hint])
-                ok = False
+            ok = ok and found is True
     if ok:
         report.add("PASS", "No TODO placeholders or skipped items left to fill in")
 

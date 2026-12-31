@@ -544,6 +544,16 @@ def test_facts_in_existing_files_are_not_reported(env: Env, capfd: pytest.Captur
     assert (repo / "AGENTS.md").read_text(encoding="utf-8") == agents
 
 
+def test_facts_that_could_not_be_checked_are_reported(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    agents = "# App\n\n## Project\n\nAn app.\n\n## Commands\n\n```\n- Run: example\n```\n\n- Test: `make test`\n"
+    repo = make_repo(env, {"README.md": "# App\n\n<p>An app.</p>\n", "AGENTS.md": agents})
+    _, out, _ = run_adopt(env, repo, capfd)
+    assert facts_listed(out) == [*(f"AGENTS.md: {name} (could not check)" for name in AGENTS_FACTS
+                                   if name not in ("description", "test command")),
+                                 "README.md: description (could not check)"]
+    assert f"Could not check: {facts.UNREAD_NOTE}. Check these by hand." in out
+
+
 def test_long_placeholder_list_hides_no_fact(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
     repo = make_repo(env, {"AGENTS.md": "# App\n" + "- TODO: x\n" * 60, "README.md": "# App\n"})
     _, out, _ = run_adopt(env, repo, capfd)
