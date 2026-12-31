@@ -540,7 +540,8 @@ def test_only_facts_not_in_the_standard_format_are_reported(env: Env, capfd: pyt
               "- Lint: TODO\n\n## Rules\n\n- The user makes every commit.\n")
     repo = make_repo(env, {"README.md": "# App\n\nAn app.\n", "AGENTS.md": agents})
     _, out, _ = run_adopt(env, repo, capfd)
-    assert facts_listed(out) == ["AGENTS.md: run command", "AGENTS.md: who makes commits",
+    assert facts_listed(out) == ["AGENTS.md: run command", "AGENTS.md: lint and format command",
+                                 "AGENTS.md: who makes commits",
                                  "AGENTS.md: areas that always need extra care",
                                  "AGENTS.md:11: - Lint: TODO"]
     assert "AGENTS.md: run command (- Run: `<command>`, or none)\n" in out
@@ -611,6 +612,8 @@ BOOST = ("Boost Software License - Version 1.0 - August 17th, 2003\n\nPermission
     *((f"MIT License\n\n{line}\n\n{MIT_TERMS}", True) for line in [
         "Copyright (c)", "Copyright (c) 2024", "Copyright (c) [year] [fullname]"]),
     (f"MIT License\n\nCopyright (c) 2020-2024 Ann\n\n{MIT_TERMS}", False),
+    (f"MIT License\n\nCopyright (c) Acme [US], LLC\n\n{MIT_TERMS}", False),
+    (f"MIT License\n\nCopyright (c) TODO: name the holder.\n\n{MIT_TERMS}", True),
 ])
 def test_copyright_holder_applies_to_mit_only(license_text: str, reported: bool, env: Env,
                                               capfd: pytest.CaptureFixture[str]) -> None:

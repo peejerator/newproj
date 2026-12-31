@@ -345,7 +345,7 @@ def project_facts(report: Report, root: Path, values: dict[str, str]) -> None:
             if answer == facts.SKIP and (text is None or fact.missing(name, text)):
                 report.add("INFO", f"Skipped item still missing from {name}: {fact.label}", detail)
                 ok = False
-            elif text is not None and fact.missing(name, text):
+            elif answer != facts.SKIP and text is not None and fact.missing(name, text, todo_counts=True):
                 report.add("INFO", f"Not in the standard format in {name}: {fact.label}", detail)
                 ok = False
     if ok:

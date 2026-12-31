@@ -51,15 +51,17 @@ class Fact:
     none: str = ""  # what the answer `none` means, where it is one
     choices: tuple[tuple[str, str], ...] = ()
 
-    def missing(self, name: str, text: str) -> bool:
-        """Whether the file lacks the fact in the standard format."""
+    def missing(self, name: str, text: str, todo_counts: bool = False) -> bool:
+        """Whether the file lacks the fact in the standard format. A TODO placeholder fills it in only if `todo_counts`."""
         lines = [line.rstrip() for line in text.removeprefix("\ufeff").splitlines()]
+        if not todo_counts:
+            lines = [line for line in lines if not PLACEHOLDER.fullmatch(line)]
         if name == "LICENSE":
-            return MIT_CONDITION in text and not any(re.match(r"Copyright \(c\) .*[^\W\d_]", line) and "[" not in line
-                                                     for line in lines)
+            return MIT_CONDITION in text and not any(re.match(r"Copyright \(c\) .*[^\W\d_]", line)
+                                                     and "[fullname]" not in line for line in lines)
         if self.labels:
             return not any(line.startswith(f"- {label}: ") for line in lines for label in self.labels)
-        return not any(TEXT.match(line) and not PLACEHOLDER.fullmatch(line) for line in description_lines(name, lines))
+        return not any(TEXT.match(line) for line in description_lines(name, lines))
 
 
 def command(name: str, *labels: str) -> Fact:
@@ -98,7 +100,7 @@ def description_lines(name: str, lines: list[str]) -> Iterator[str]:
             inside = line == "## Project" if name == "AGENTS.md" else line.startswith("# ")
         elif line.startswith("## "):
             return
-        elif line != AGENTS_LINK and not line.startswith("Name: `"):
+        elif line != AGENTS_LINK and not (name == "AGENTS.md" and re.fullmatch(r"Name: `[^`]+`", line)):
             yield line
 
 
@@ -130,7 +132,7 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
         raise ValueError("this has no visible text")
     if fact is DESCRIPTION and BLOCK_START.match(answer):
         raise ValueError("start with plain text, not with a heading, a code block, or HTML")
-    if answer.lstrip("`").startswith("TODO:"):
+    if PLACEHOLDER.fullmatch(answer.strip("`")):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
     return answer
 

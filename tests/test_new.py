@@ -510,7 +510,7 @@ def test_rule_without_visible_text_is_refused(option: str, answer: str, env: Env
 
 @pytest.mark.parametrize("key, answer, accepted", [
     ("build_command", "TODO: later", False), ("build_command", "`TODO: later`", False), ("commits", "TODO: later", False),
-    ("description", "TODO: later", False), ("description", "Searches for TODO: comments.", True),
+    ("description", "TODO: later", False), ("description", "- TODO: later", False), ("description", "Searches for TODO: comments.", True),
     ("lint_command", "grep -R 'TODO:' src", True),
 ])
 def test_only_answers_that_are_placeholders_are_refused(key: str, answer: str, accepted: bool) -> None:
@@ -524,7 +524,8 @@ def test_only_answers_that_are_placeholders_are_refused(key: str, answer: str, a
 
 @pytest.mark.parametrize("answer", ["`demo` counts words.", "**Fast** word counts", "\U0001f680", "#1 word counter",
                                     "[Words](https://x) counter", "<5 ms word counts", "- counts words",
-                                    "TODO (the task tracker) exports JSON.", "Searches for TODO: comments."])
+                                    "TODO (the task tracker) exports JSON.", "Searches for TODO: comments.",
+                                    "Name: `demo` counts words."])
 def test_accepted_descriptions_are_recognized(answer: str) -> None:
     assert facts.parse_text(facts.DESCRIPTION, answer) == answer
     assert not facts.DESCRIPTION.missing("README.md", f"# demo\n\n{answer}\n")

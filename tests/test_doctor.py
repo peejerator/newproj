@@ -703,6 +703,17 @@ def test_facts_an_agent_reworded_are_reported(env: Env, capfd: pytest.CaptureFix
     assert "Standard format: - Run: `<command>`, or none" in out
 
 
+def test_skipped_item_marked_todo_later_is_still_missing(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    args = options(run="skip", test="todo")
+    assert newproj("new", "demo", "--no-remote", *args, "--template-path", str(env.template)) == 0
+    capfd.readouterr()
+    edit_file(env.work / "demo" / "AGENTS.md", "- Test: TODO", "- Run: TODO: add the command.\n- Test: TODO")
+    _, _, checks = run_doctor(env.work / "demo", capfd)
+    assert len([message for message in levels(checks, "WARN") if "TODO placeholder" in message]) == 2
+    assert [message for message in levels(checks, "INFO") if message.startswith(("Skipped item", "Not in"))] == [
+        "Skipped item still missing from AGENTS.md: run command"]
+
+
 @pytest.mark.parametrize("line, placeholder", [
     ("TODO", True), ("TODO: x", True), ("- TODO: x", True), ("- Run: TODO", True), ("- Commits: TODO: say who.", True),
     ("- Lint and format: TODO (remove if not applicable)", True), ("Copyright (c) TODO: name the holder", True),

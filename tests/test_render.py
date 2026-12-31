@@ -464,8 +464,7 @@ def test_placeholders_match_the_answers(name: str, starter: bool, tmp_path: Path
         assert rel.endswith(".py") or "\n\n\n" not in text, rel
         for key, value in asked.items():
             if rel in known[key].files:
-                missing = value == "skip" or (key == "formal_areas" and value == "none") or (
-                    key == "description" and value == "todo")
+                missing = value in ("skip", "todo") or (key == "formal_areas" and value == "none")
                 assert known[key].missing(rel, text) == missing, (rel, key)
     assert sorted(found) == expected
 
@@ -474,7 +473,7 @@ def test_answers_are_not_templates(tmp_path: Path) -> None:
     text = "Uses {{ project_name }} and {% raw %} literally."
     project = render(tmp_path / "out", {"project_name": "demo", "description": text, "test_command": "a `b` c"})
     assert text in read(project / "AGENTS.md").splitlines()
-    assert "- Test: a `b` c" in read(project / "AGENTS.md").splitlines()
+    assert "- Test: `` a `b` c ``" in read(project / "AGENTS.md").splitlines()
 
 
 def test_choices_match_copier_yml() -> None:
