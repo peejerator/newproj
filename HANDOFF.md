@@ -42,48 +42,48 @@ complete
 - PASS | the fact check on the user's eight local projects that have these files, read only | no crash; the two TODOs from the old template found; reworded or absent facts listed | Linux | implementer
 - NOT RUN | the PowerShell quoting and cd tests | need Windows; CI runs them | Linux | implementer
 - NOT RUN | CI on macOS and Windows | runs after the user pushes | GitHub Actions | implementer
-- PASS | uv run pytest | 790 passed, 12 skipped, one expected Copier dirty-template warning, 156.55 s (AC-10) | isolated snapshot of 04b8021, checkout and TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
-- PASS | newproj --help; create word-count and go-tool in pseudo-terminals; run all five commands in word-count/AGENTS.md | blank choices and text retried; build, test, run, lint and format exited 0; run printed word-count 0.1.0; starter and uv.lock committed, tree clean; Go accepted none and listed TODO and skip separately (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces and ampersand | reviewer
-- PASS | newproj new with UV_OFFLINE=1 and an empty cache; run the printed recovery steps in sh | lock failure left no .git; printed steps committed uv.lock (AC-4) | Linux, path with spaces and ampersand | reviewer
-- PASS | newproj new with only --language go and closed stdin; retry the earlier Run-shaped description, Name-shaped description and numeric holder at creation | all missing options listed; conflicting text answers now refused; no project written (AC-6) | Linux | reviewer
-- FAIL | create Go projects with backticks in --run, render the generated lines with CommonMark, and execute the whole-command case in sh | leading substitution with trailing text preserved; whole-command substitution copied as a different command; an embedded three-backtick run breaks the code span | Linux, Markdown renderer in a temporary environment only | reviewer
-- FAIL | fill a skipped holder in a generated MIT LICENSE with `Copyright (c) 37`, then run doctor and adopt against standard-format files | doctor still lists the holder as skipped, and adoption lists it as unfilled; adoption preserves existing files and adds no starter (AC-7, AC-8) | Linux | reviewer
-- FAIL | send EOF after answering terminal prompts; compare a malformed workspace glob with uv lock | new lists answered or inapplicable options; adopt claims no writes after initializing .git; workspace diagnosis differs from uv's malformed-pattern error | Linux | reviewer
-- PASS | git diff --check 12712faf...HEAD and inspect protected paths and added lines | no whitespace violations; spec, skills, protocol, and state.py unchanged; decisions and errata append only (AC-9) | Git, Linux | reviewer
-- PASS | uv run --no-project template/.agents/skills/resume/scripts/state.py check --neutral-dir template/.agents/skills/handoff/neutral | no violations | Linux | reviewer
-- NOT RUN | native macOS and Windows; exact-commit CI; live GitHub publication | environment: Linux only and CI runs after push; skipped: live publication, fake remote covered by suite | Linux | reviewer
+- PASS | uv run pytest | 798 passed, 12 skipped, one expected Copier dirty-template warning, 159.66 s (AC-10) | isolated HEAD checkout and TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
+- PASS | newproj new --help; create word-count and go-tool in pseudo-terminals; run all five commands in word-count/AGENTS.md | blank choices and text retried; build, test, run, lint and format exited 0; run printed word-count 0.1.0; starter and uv.lock committed; Go accepted none and listed TODO and skip separately (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces and ampersand | reviewer
+- PASS | newproj new with UV_OFFLINE=1 and an empty uv cache, then run the printed recovery steps in sh | lock failure left no .git; printed steps committed uv.lock (AC-4) | Linux, path with spaces and ampersand | reviewer
+- PASS | newproj new with only --language go and input redirected from an empty pipe | lists all nine missing options, exits 1, creates no project (AC-6) | Linux | reviewer
+- PASS | create Go projects with shell backticks; fill a skipped MIT holder with Copyright (c) 37 and run doctor and adopt | whole-command backtick wrapper refused before writing; embedded three-backtick run copies and executes intact; numeric holder recognized; adopt preserves files, adds no starter; doctor emits WARN and INFO without failing (AC-7, AC-8) | Linux, CommonMark renderer in temporary environment only | reviewer
+- FAIL | create with a description consisting of `>` or rules consisting of `<span></span>`; adopt with the same description; compare a Run command ending in an escaped space with the generated command | blank facts accepted and not reported; doctor reports facts complete; generated command loses escaped space (AC-3, AC-8, AC-11) | Linux, CommonMark and sh | reviewer
+- FAIL | fill a skipped MIT holder with `Copyright (c) The [fullname] Project` and run doctor and adopt | both treat the filled holder as missing (AC-7, AC-8) | Linux | reviewer
+- FAIL | send EOF after answering terminal prompts; compare a malformed workspace glob with uv lock | new lists answered and inapplicable options; adopt claims no writes after initializing .git; workspace diagnostic differs from uv's malformed-pattern error | Linux | reviewer
+- PASS | git diff --check 12712faf...HEAD; inspect protected paths and added lines; run the state.py report | base resolves and is an ancestor; no whitespace violations; spec, skills, protocol, and state.py unchanged; decisions and errata append only (AC-9) | Linux | reviewer
+- NOT RUN | native macOS and Windows, exact-commit CI, and live GitHub publication | environment: Linux only, CI pending push; skipped: live publication, fake remote exercised in suite | Linux | reviewer
 
 ## Review
 
 Outcome: FAIL
 Reviewer: OMP/gpt-6.2-sol, 2026-12-31
-Reviewed at: 04b80213445062250e5740297f820a51fdc7b382
+Reviewed at: edba4a4a5a094f8a7f6218ae7f79e069cf102b02
 Contract: 4fbe408cf9dc1c86dfe8eb7ab3c416bb85d4161a
 Working tree clean at review: yes
 Baseline: base-commit diff
 Artifact coverage: complete
 Validation provenance: reviewer-executed
 
-- AC-1: VERIFIED | Python and Go pseudo-terminals showed applicable prompts and retried blank answers; `test_terminal_asks_for_every_fact` checks the skip/TODO hints.
-- AC-2: VERIFIED | `test_placeholders_match_the_answers` checks TODO and skip combinations with and without the starter; the templates write only requested placeholders and no extra fill-in instructions.
-- AC-3: VERIFIED | The Go terminal listed Test TODO and skipped Run separately with file names; tests check the named placeholders, absent skipped lines, and the all-complete summary. Run-shaped descriptions are now refused.
-- AC-4: VERIFIED | All five generated Python commands exited 0, the run printed `word-count 0.1.0`, and the starter and lockfile were in the clean initial commit. Missing-uv tests passed; a real lock failure left no commit and the printed recovery worked.
-- AC-5: VERIFIED | The Go terminal asked for all four commands and accepted `none`; render tests check `none` for all four.
-- AC-6: VERIFIED | Closed stdin with only the Go choice listed the missing options and wrote nothing; CLI tests cover explicit answers, skips and TODOs.
-- AC-7: UNSATISFIED | The suite verifies current and legacy TODO line numbers, skipped INFO, and no resulting failure. Doctor still treats a filled MIT holder in the documented standard format as skipped.
-- AC-8: UNSATISFIED | Adoption preserves project-owned files, adds no starter or placeholders, and ordinarily lists missing facts. It incorrectly lists a filled holder in the documented standard format as unfilled.
-- AC-9: VERIFIED | E-028 covers all five required sections; frozen spec and protected workflow files are unchanged; decisions and errata are append only.
-- AC-10: VERIFIED | `uv run pytest`: 790 passed, 12 skipped. The new, render, doctor and adopt tests cover the required criterion areas; the findings identify gaps in edge-case coverage.
-- AC-11: VERIFIED | Python and Go terminals asked both questions; tests verify user and agent rules, a named extra-care area, and that `none` adds neither a rule nor a skip entry.
+- AC-1: VERIFIED | Python and Go pseudo-terminals asked the applicable facts, retried empty input, required the choices, and showed both text sentinels.
+- AC-2: VERIFIED | `test_placeholders_match_the_answers` covers TODO and skip combinations with and without the starter; templates emit only the requested placeholders and no project-specific fill-in instructions.
+- AC-3: UNSATISFIED | Named TODO and skip entries are in the correct files and terminal groups, but a description of `>` is silently blank while the summary says nothing is left.
+- AC-4: VERIFIED | Build, test, run, lint and format all exited 0 in `word-count`; Run printed `word-count 0.1.0`; the starter and lockfile were in the clean initial commit. The missing-uv tests passed; real lock failure left no commit, and the printed steps recovered it.
+- AC-5: VERIFIED | Go asked all four commands and accepted `none`; render tests cover `none` for all four.
+- AC-6: VERIFIED | With only the Go choice and an empty input pipe, all nine missing options were listed, exit was 1, and the project was not written. CLI tests cover explicit answers, skips, and TODOs.
+- AC-7: UNSATISFIED | Current and legacy TODO warnings, line numbers, skipped INFO, and non-failure work. A standard-format MIT holder containing `[fullname]` is still listed as skipped when filled.
+- AC-8: UNSATISFIED | Existing project-owned files are preserved and no starter or placeholders are added. The report misses a blank generated description and reports a valid MIT holder containing `[fullname]` as missing.
+- AC-9: VERIFIED | E-028 covers all five required sections; the frozen spec and protected workflow files are unchanged, and decisions and errata are append only.
+- AC-10: VERIFIED | `uv run pytest`: 798 passed, 12 skipped. The CLI, render, doctor and adopt tests cover the required areas, though the findings expose untested edges.
+- AC-11: UNSATISFIED | Both prompts, ordinary rules and the `none` behavior work; `<span></span>` is accepted for either rule and leaves an empty rendered value.
 
 Findings:
-- P2 (blocking), `template/AGENTS.md.jinja:28-29`: Create a Go project with ``--run '`printf "echo yes"`'`` and copy Run from rendered `AGENTS.md`. Running the submitted command in sh prints `yes`; the copied command prints `echo yes`. The template mistakes a whole-command shell substitution for a Markdown wrapper.
-- P2 (blocking), `template/AGENTS.md.jinja:30-32`: Enter a Run command that prints a Markdown fence: `printf '%s\n'` followed by a single-quoted argument of three backticks. CommonMark closes the generated code span at the command's three backticks, leaving an incomplete command to copy. Choose a delimiter that does not occur in the command.
-- P2 (blocking), `src/newproj/facts.py:59-61`: Create an MIT project with `--copyright-holder skip`, then fill in `Copyright (c) 37` in its generated LICENSE. Doctor still says the holder is skipped; committing the same LICENSE in an existing repository and adopting it reports the holder as unfilled. The documented exact format does not require a letter in the holder's name. Rejecting the input at creation does not fix standard-format files.
-- P3 (not blocking), `src/newproj/facts.py:95-104`: Add a second `Name:` line, with `Acme Sync` in backticks, as description under the generated project name. Doctor and adopt both ignore it. This duplicates the reserved Name format instead of providing an unambiguous description; the CLI now refuses it.
-- P3 (not blocking), `src/newproj/new.py:137-146`: Put `members = ["d**o"]` under `[tool.uv.workspace]` above a Python project named `demo`. Newproj reports workspace membership, but uv rejects the malformed recursive glob. Both refuse this invalid workspace.
+- P2 (blocking), `src/newproj/facts.py:38-39,132-138`: Create a project with `--description='>'` and ordinary answers otherwise, or type `>` at the description prompt during adoption. The generated `AGENTS.md` and `README.md` render empty blockquotes in place of the description. New reports nothing left, doctor reports complete facts, and adoption omits the two missing descriptions from its report.
+- P2 (blocking), `src/newproj/facts.py:132-135`: Create with `--commits='<span></span>' --formal-areas='<span></span>'`. Both generated rule labels render with empty values. Neither was marked skip or TODO; doctor reports the facts complete.
+- P2 (blocking), `src/newproj/facts.py:120`: Create a Go project with `--run "printf '<%s>\n' hello\ "` and copy Run from `AGENTS.md`. The submitted command prints `<hello >` in sh; the copied command prints `<hello\>`. Trimming a significant escaped space changes the recorded command.
+- P2 (blocking), `src/newproj/facts.py:35,61-62`: Create an MIT project with `--copyright-holder skip`, then fill its generated LICENSE with `Copyright (c) The [fullname] Project`. The exact copyright line has a holder, not a bare form field, but doctor still lists it as skipped. Commit the same LICENSE to an existing repository and adopt it: adoption lists the holder as missing.
+- P3 (not blocking), `src/newproj/new.py:137-146`: Put `members = ["d**o"]` under `[tool.uv.workspace]` above a Python project named `demo`. Newproj reports workspace membership, but uv rejects the malformed recursive glob. Both refuse the invalid workspace.
 - P3 (not blocking), `src/newproj/adopt.py:98-102,420-424`: Adopt an empty directory, approve `git init`, then send EOF at the language question. Adoption exits 2 and says nothing was written although `.git` remains.
-- P3 (not blocking), `src/newproj/new.py:265-271,297-299`: Start without fact options, select Python and no license, then send EOF at the description prompt. Nothing is written, but the diagnostic repeats the answered choices and lists inapplicable commands and MIT holder options.
+- P3 (not blocking), `src/newproj/new.py:265-271,297-299`: Start without fact options, select Python and no license, then send EOF at the description prompt. Nothing is written, but the diagnostic repeats answered choices and lists inapplicable commands and MIT holder options.
 - The user confirmed the criteria on 2026-12-26. Implementation used OMP/claude-opus-5-6; this independent review used OMP/gpt-6.2-sol.
 
 ## Exact next steps
