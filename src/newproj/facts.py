@@ -132,6 +132,11 @@ def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
         raise ValueError("this has no visible text")
     if fact is DESCRIPTION and BLOCK_START.match(answer):
         raise ValueError("start with plain text, not with a heading, a code block, or HTML")
+    if fact is DESCRIPTION and (answer.startswith(tuple(f"- {label}: " for label in LABELS))
+                                or not any(description_lines("AGENTS.md", ["## Project", answer]))):
+        raise ValueError("this reads as another line of AGENTS.md; describe the project in plain text")
+    if fact is COPYRIGHT_HOLDER and fact.missing("LICENSE", f"Copyright (c) {answer}\n{MIT_CONDITION}"):
+        raise ValueError("give the name of a person or organization")
     if PLACEHOLDER.fullmatch(answer.strip("`")):
         raise ValueError("this reads as a TODO placeholder; answer todo to get one")
     return answer

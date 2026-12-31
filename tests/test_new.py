@@ -522,6 +522,14 @@ def test_only_answers_that_are_placeholders_are_refused(key: str, answer: str, a
             facts.parse_text(fact, answer)
 
 
+@pytest.mark.parametrize("fact, answer", [
+    (facts.DESCRIPTION, "- Run: make run"), (facts.DESCRIPTION, "Name: `Acme Sync`"), (facts.COPYRIGHT_HOLDER, "37"),
+])
+def test_answers_doctor_would_misread_are_refused(fact: facts.Fact, answer: str) -> None:
+    with pytest.raises(ValueError):
+        facts.parse_text(fact, answer)
+
+
 @pytest.mark.parametrize("answer", ["`demo` counts words.", "**Fast** word counts", "\U0001f680", "#1 word counter",
                                     "[Words](https://x) counter", "<5 ms word counts", "- counts words",
                                     "TODO (the task tracker) exports JSON.", "Searches for TODO: comments.",

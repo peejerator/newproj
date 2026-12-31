@@ -476,6 +476,15 @@ def test_answers_are_not_templates(tmp_path: Path) -> None:
     assert "- Test: `` a `b` c ``" in read(project / "AGENTS.md").splitlines()
 
 
+@pytest.mark.parametrize("answer, written", [
+    ("make run", "`make run`"), ("`make run`", "`make run`"), ("`printf echo` hello", "`` `printf echo` hello ``"),
+    ("echo `date`", "`` echo `date` ``"), ("echo '``'", "``` echo '``' ```"), ("none", "none"),
+])
+def test_commands_keep_their_backticks(answer: str, written: str, tmp_path: Path) -> None:
+    project = render(tmp_path / "out", {"project_name": "demo", "run_command": answer})
+    assert f"- Run: {written}" in read(project / "AGENTS.md").splitlines()
+
+
 def test_choices_match_copier_yml() -> None:
     config = copier_config()
     for ours, question in ((facts.LANGUAGES, "languages"), (facts.LICENSES, "license")):
