@@ -41,47 +41,51 @@ complete
 - PASS | newproj new and newproj adopt without --template-path | stop with an error, nothing written (D-010) | Linux | implementer
 - NOT RUN | the PowerShell quoting and cd tests | need Windows; CI runs them | Linux | implementer
 - NOT RUN | CI on macOS and Windows | runs after the user pushes | GitHub Actions | implementer
-- PASS | uv run --offline pytest | full suite: 1035 passed, 12 Windows-only skips, 1 Copier warning from the dirty-template test, in 155.92 seconds (AC-10) | isolated checkout of 8082100 in a path with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
-- PASS | newproj --help; create word-count and go-tool with newproj new in pseudo-terminals and run every word-count/AGENTS.md command | blanks retried and hints shown; Go accepted none and listed TODO and skip separately; all five Python commands exited 0, the starter and uv.lock were in HEAD, and the tree stayed clean (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces, populated uv cache | reviewer
-- PASS | newproj new with UV_OFFLINE=1 and an empty cache, then execute its printed recovery steps with the populated cache | failure had no .git; Bash recovery created and committed uv.lock (AC-4) | Linux, path with spaces and ampersand | reviewer
-- FAIL | doctor and adopt with wrapped labels, an HTML-wrapped Project section, inline-code TODOs, and TODO in prose | false missing facts, missing could-not-check warning, two missed placeholders, and a false TODO warning; new also refused the prose as a description (AC-7, AC-8) | Linux, fresh generated and adopted projects | reviewer
-- FAIL | follow doctor's fallback for missing AGENTS.md with no Git history and stdin closed; cancel adoption after approving git init | the restore command lacked required answers, and cancelled adoption left .git | Linux | reviewer
-- FAIL | render a shell-backtick command in Markdown and compare the malformed workspace pattern d**o with real uv | the rendered command loses the backticks; uv rejects the invalid glob while newproj instead reports workspace membership | Linux, markdown-it-py, uv 0.13.1 | reviewer
+- PASS | uv run pytest | 1049 passed, 12 Windows-only skips, 1 expected Copier dirty-template warning, 162.44 s (AC-10) | isolated checkout of 6cbf78d and temp directory in paths with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
+- PASS | newproj --help; newproj new word-count and tool in pseudo-terminals; run all five word-count/AGENTS.md commands | blanks were retried, all five commands exited 0, name and version printed, starter and uv.lock committed, working tree stayed clean; Go accepted none and separated TODO from skip (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces and ampersand | reviewer
+- PASS | newproj new with UV_OFFLINE=1 and an empty cache, then run the printed recovery commands with sh | creation stopped without .git; recovery committed uv.lock (AC-4) | Linux, path with spaces and ampersand | reviewer
+- PASS | create uv-build, uv, pip, and py-test with newproj new --language python; run all five listed commands | all exited 0 (AC-4) | Linux, uv 0.13.1 | reviewer
+- PASS | newproj new with only --language go and closed stdin; newproj doctor on missing AGENTS.md without Git history | listed all applicable missing options and wrote nothing; restore hint now explains noninteractive options (AC-6) | Linux | reviewer
+- FAIL | newproj new with backticked TODO and with a grep command that searches for TODO: | the first writes an unsummarized TODO; the second rejects an ordinary command (AC-2, AC-3, AC-6) | Linux | reviewer
+- FAIL | newproj doctor and newproj adopt with wrapped commands containing a colon, legacy labels with code-formatted TODO, and a quoted description between horizontal rules | false missing command, missed placeholder, and missing uncertainty warning; adoption also lists a bare description TODO without naming the fact (AC-7, AC-8) | Linux, generated and existing projects | reviewer
+- FAIL | render a shell-backtick command in Markdown; compare malformed d**o with real uv; cancel terminal adoption after approving git init | rendered command loses backticks; uv and newproj diagnose different errors; cancellation leaves .git | Linux | reviewer
 - PASS | git diff --check 12712faf...HEAD and inspect protected paths and appended text | no whitespace violations; spec, skills, protocol, and state.py unchanged; decisions and errata append only (AC-9) | Git, Linux | reviewer
-- NOT RUN | native macOS and Windows, exact-commit CI, live GitHub publication | environment: Linux only, CI is an integration gate after push; skipped: live publication, mock remote exercised by the suite | Linux | reviewer
+- PASS | uv run --no-project template/.agents/skills/resume/scripts/state.py check --neutral-dir template/.agents/skills/handoff/neutral | no violations | Linux | reviewer
+- NOT RUN | native macOS and Windows; exact-commit CI; live GitHub publication | environment: Linux only and CI runs after push; skipped: live publication, mock remote covered by suite | Linux | reviewer
 
 ## Review
 
 Outcome: FAIL
 Reviewer: OMP/gpt-6.2-sol, 2026-12-31
-Reviewed at: 80821005db5c6b652cc1c2e6c955439d59bbffcf
+Reviewed at: 6cbf78dd7ac9f85b35585d9a63fd4296e1a04ae8
 Contract: c780332cb93b8264a8de9330436dbae8153e06d0
 Working tree clean at review: yes
 Baseline: base-commit diff
 Artifact coverage: complete
 Validation provenance: reviewer-executed
 
-- AC-1: VERIFIED | Python/MIT and Go/none pseudo-terminals showed applicable questions, empty-answer retries, required choices, and skip/TODO hints; tests/test_new.py:307 covers every prompt.
-- AC-2: VERIFIED | The template branches and tests/test_render.py:446 cover answered, skipped, TODO, and mixed inputs, with and without the starter. The old fill-in instructions were removed.
-- AC-3: VERIFIED | Go omitted Lint, put a named Run TODO under Commands, and ended with both items separately and their paths. Python ended with the completion message; the render and summary tests cover the other fields.
-- AC-4: VERIFIED | The Python starter and uv.lock were in the initial commit; all five generated commands exited 0, the Run command printed the name and version, and the tree was clean. Missing-uv tests passed; real offline lock failure did not commit, and the printed Bash recovery worked.
+- AC-1: VERIFIED | Python/Go and Go pseudo-terminals showed the required choices, blank retries, applicable questions, and skip/TODO hints; tests/test_new.py:307 checks every prompt.
+- AC-2: UNSATISFIED | The render matrix passes and old fill-in instructions are gone, but a backticked TODO passed as a command is written as a placeholder without the TODO choice.
+- AC-3: UNSATISFIED | Ordinary skips and TODOs render and summarize correctly, but a written backticked TODO is not named or listed in the summary.
+- AC-4: VERIFIED | Five listed commands passed in the terminal-generated Python project; the starter and uv.lock were in HEAD and the tree stayed clean. Missing-uv tests passed, and real offline failure stopped before committing and the printed recovery worked.
 - AC-5: VERIFIED | Go prompted for Build, Test, Run, and Lint and accepted none for Build; the render matrix covers none in each command.
-- AC-6: UNSATISFIED | Tests confirmed complete missing-option reporting, no writes on omission, and skip/TODO options. An ordinary noninteractive description starting with TODO followed by a parenthetical is rejected even when it is prose, not a placeholder.
-- AC-7: UNSATISFIED | The passing suite covers legacy TODOs, fenced examples, and normal edits. Doctor still misses code-formatted placeholders, warns on ordinary TODO prose, treats wrapped facts as missing, and gives no uncertainty warning for an HTML-wrapped Project section.
-- AC-8: UNSATISFIED | Tests confirm preservation, no starter, and no invented placeholders. Adoption still misreports wrapped facts as missing and does not mark the HTML-wrapped description as unchecked.
-- AC-9: VERIFIED | E-028 records all five cited sections; the frozen spec, protected workflow files, and prior errata and decisions are unchanged.
-- AC-10: VERIFIED | Full suite at HEAD: 1035 passed, 12 Windows-only skips. Independently inspected tests cover AC-1 through AC-8 and AC-11, though the counterexamples below are not covered.
-- AC-11: VERIFIED | Both rules were requested and rendered in the terminal projects; none produced neither a formal-area rule nor a skip. Tests also cover comment-only rule rejection.
+- AC-6: UNSATISFIED | Missing options were listed together without writes, and skip/TODO options work, but the CLI rejects a grep command that searches for the literal TODO marker.
+- AC-7: UNSATISFIED | Generated and legacy cases pass in the suite, but doctor still overlooks a code-formatted TODO under a recognized label, reports a filled wrapped command as missing, and fails to warn about a quoted description erased by front matter detection.
+- AC-8: UNSATISFIED | Tests confirm preservation, no starter, and no invented placeholders. Adopt still misreports the same wrapped command and quoted description and does not name the description fact for a bare README TODO.
+- AC-9: VERIFIED | E-028 records all five sections; the frozen spec and protected workflow files are unchanged, and decisions and errata are append only.
+- AC-10: VERIFIED | 1049 passed, 12 Windows-only skips; inspected tests exercise AC-1 through AC-8 and AC-11, but not the counterexamples below.
+- AC-11: VERIFIED | Both prompts appeared in the terminal projects. Go rendered the agent and payments rules; Python rendered the user rule and none produced neither a formal-area rule nor a skip.
 
 Findings:
-- P2 (blocking), `src/newproj/facts.py:78-82,106-110,122-132`: In a project created with `--run skip --commits skip`, add `- Run:` followed by an indented line containing the command, and `- Commits:` followed by an indented rule. Both values are in their ordinary Markdown list items, but doctor still lists them as missing and adopt does the same. The parser retains the line break, which the label patterns do not accept.
-- P2 (blocking), `src/newproj/facts.py:159-176`: Replace the Project section in a project created with `--description skip` with a multiline HTML `div` containing `<h2>Project</h2>` and `<p>Counts words.</p>`. Doctor claims the AGENTS.md description is missing and adopt lists it without qualification, instead of warning that the unparsed HTML could contain it.
-- P2 (blocking), `src/newproj/facts.py:31-34,199-204`: Add ``- Build: `TODO` `` and ``- Test: `TODO: add the test command` `` to AGENTS.md. Neither labeled placeholder gets a doctor WARN because the pattern excludes markers immediately after a backtick.
-- P2 (blocking), `src/newproj/facts.py:31-34,230-231`: Put `TODO (the task tracker) exports JSON.` in README.md, or pass it to `newproj new` as `--description`. Doctor reports a placeholder and creation rejects the answer, although the sentence is ordinary prose describing the project.
-- P2 (blocking), `src/newproj/doctor.py:181-191`: Run doctor on a directory with a Copier answers file, no Git history, and missing AGENTS.md. Its fallback still recommends `newproj new <name> --no-remote` without mentioning the terminal or required options. From noninteractive stdin it fails before rendering, even with a valid template path.
-- P3 (not blocking), `template/AGENTS.md.jinja:25-32`: Create a non-Python project with ``--run 'echo `date`'``. The raw file preserves the command, but the rendered Markdown displays `echo date`, losing shell substitution when copied.
-- P3 (not blocking), `src/newproj/new.py:114-146`: Put `members = ["d**o"]` under `[tool.uv.workspace]` above a Python project named `demo`. Newproj reports workspace membership, but real uv rejects the malformed recursive glob.
-- P3 (not blocking), `src/newproj/adopt.py:98-102,422-427`: Adopt an empty directory, approve `git init`, then send EOF at the language question. Adoption exits 2 and says nothing was written although .git remains.
+- P2 (blocking), `src/newproj/facts.py:237`, `template/AGENTS.md.jinja:28`: Create a non-Python project with ``--build '`TODO`'`` and answer the other questions normally. It writes a labeled placeholder that doctor warns about, but creation neither names it nor lists it as TODO.
+- P2 (blocking), `src/newproj/facts.py:33,237`: Create a non-Python project with `--lint "grep -R 'TODO:' src"` and all other required options. The literal search pattern is mistaken for a placeholder and creation exits before rendering.
+- P2 (blocking), `src/newproj/facts.py:39,129-136`: In a project with `--run skip`, write `- Run:` followed by an indented line containing `` `echo 'Status: ready'` ``. Doctor and adopt report the command as missing. The Markdown reader erases the code-span distinction and the wrapped-value guard mistakes the colon inside the command for a new label.
+- P2 (blocking), `src/newproj/facts.py:32-37`: Put ``- Run tests: `TODO` `` in AGENTS.md and run doctor. It treats the line as a test command but gives no placeholder warning; the placeholder pattern does not cover the recognized `Run tests` label. Two-backtick spans under ordinary labels are also missed.
+- P2 (blocking), `src/newproj/facts.py:44,146`: In a project with `--description skip`, use a README with an opening `---` horizontal rule, `# App`, `> Counts words.`, a closing `---` horizontal rule, then `## Install`, with blank lines between blocks. Doctor gives missing-description INFO and adopt gives an unqualified missing fact; front matter detection erases the title and the quote without checking for metadata.
+- P2 (blocking), `src/newproj/facts.py:195-199`, `src/newproj/adopt.py:347-352`: Adopt a repository with a README containing `# App`, a blank line, then a bare `TODO`. The report lists `README.md:3: TODO` but does not name the missing description, because any in-section text (including the placeholder) is treated as a filled description.
+- P3 (not blocking), `template/AGENTS.md.jinja:28-29`: Create a non-Python project with ``--run 'echo `date`'``. The raw file preserves the command, but rendered Markdown displays `echo date`, losing shell substitution when copied.
+- P3 (not blocking), `src/newproj/new.py:127-146`: Put `members = ["d**o"]` under `[tool.uv.workspace]` above a Python project named `demo`. Newproj reports workspace membership, but real uv rejects the malformed recursive glob.
+- P3 (not blocking), `src/newproj/adopt.py:98-102,423-427`: Adopt an empty directory, approve `git init`, then send EOF at the language question. Adoption exits 2 and says nothing was written although .git remains.
 - The criteria were confirmed by the user on 2026-12-26. The implementing model was OMP/claude-opus-5-6; this independent review used OMP/gpt-6.2-sol.
 - Native macOS and Windows, live publication, and exact-commit CI were not verified.
 
