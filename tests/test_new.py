@@ -523,7 +523,8 @@ def test_only_answers_that_are_placeholders_are_refused(key: str, answer: str, a
 
 
 @pytest.mark.parametrize("fact, answer", [
-    (facts.DESCRIPTION, "- Run: make run"), (facts.DESCRIPTION, "Name: `Acme Sync`"), (facts.COPYRIGHT_HOLDER, "1984"),
+    (facts.DESCRIPTION, "- Run: make run"), (facts.DESCRIPTION, "Name: `Acme Sync`"), (facts.COPYRIGHT_HOLDER, "1984"), (facts.COPYRIGHT_HOLDER, "[fullname]"),
+    (facts.COMMANDS[2], "echo hello\\ "),
     (facts.COMMANDS[2], "`make run`"), (facts.COMMANDS[2], "``make run``"), (facts.COMMANDS[2], "`printf \"echo yes\"`"),
 ])
 def test_answers_doctor_would_misread_are_refused(fact: facts.Fact, answer: str) -> None:
@@ -588,6 +589,15 @@ def test_nearest_pyproject_decides_the_uv_workspace(tmp_path: Path) -> None:
     assert new.uv_workspace(tmp_path / "a" / "demo") is None
 
 
+def test_global_ignore_rules_leave_nothing_out(env: Env) -> None:
+    ignore = env.tmp / "global-ignore"
+    ignore.write_text("*.lock\ntests/\n", encoding="utf-8")
+    subprocess.run(["git", "config", "--global", "core.excludesFile", str(ignore)], check=True)
+    assert newproj("new", "demo", "--no-remote", *python_options(), "--template-path", str(env.template)) == 0
+    files = git(env.work / "demo", "ls-files").splitlines()
+    assert "uv.lock" in files and "tests/test_main.py" in files
+
+
 def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
     env.monkeypatch.setenv("FAKE_UV_MODE", "fail")
     args = python_options(commits="skip")
@@ -608,9 +618,10 @@ def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFi
     git(project, "init", "-b", "main")
     git(project, "config", "core.hooksPath", ".githooks")
     git(project, "add", "-A")
+    git(project, "add", "--force", "uv.lock")
     git(project, "commit", "-m", MESSAGE)
-    assert steps[2:6] == ["git init -b main", "git config core.hooksPath .githooks", "git add -A",
-                          f'git commit -m "{MESSAGE}"']
+    assert steps[2:7] == ["git init -b main", "git config core.hooksPath .githooks", "git add -A",
+                          "git add --force uv.lock", f'git commit -m "{MESSAGE}"']
     assert_committed(project)
 
 

@@ -31,8 +31,8 @@ LABELS = ("Build", "Test", "Run", *LINT_LABELS, "Format", "Commits", "Always for
 PLACEHOLDER = re.compile(rf"(?:- )?(?:(?:{'|'.join(LABELS)}): |Copyright \(c\) )?"
                          r"TODO(?::.*| \(remove if not applicable\))?")
 AGENTS_LINK = "Instructions for people and AI agents working on this project are in [`AGENTS.md`](AGENTS.md)."
-# Not only a year, and not the blank of a license form.
-HOLDER_LINE = re.compile(r"Copyright \(c\) (?!(?:\d{4}(?:-\d{4})?,?)$)(?!.*\[fullname\]).+")
+# Not only a year, and not the blanks of a license form, `[year] [fullname]`.
+HOLDER_LINE = re.compile(r"Copyright \(c\) (?!(?:(?:\d{4}(?:-\d{4})?|\[year\]),? ?)?(?:\[fullname\])?$).+")
 MIT_CONDITION = "The above copyright notice and this permission notice shall be included"
 
 TEXT = re.compile(r"(?!<!--).*[^\s=*_-]")  # not only Markdown punctuation such as `---`, or a comment
@@ -117,7 +117,9 @@ def placeholders(text: str) -> Iterator[tuple[int, str]]:
 
 def parse_text(fact: Fact, answer: str, todo: bool = True) -> str:
     """The answer in its recorded form. Raises ValueError with the reason when it is not one."""
-    answer = answer.strip()
+    given, answer = answer, answer.strip()
+    if fact in COMMANDS and answer.endswith("\\") and not given.endswith("\\"):
+        raise ValueError("the command ends in an escaped space; put quotes around that argument instead")
     if not answer:
         raise ValueError("an answer is required" + (" (or skip, or todo)" if todo else " (or skip)"))
     if any(unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") for c in answer):

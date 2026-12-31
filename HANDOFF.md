@@ -30,7 +30,7 @@ complete
 
 ## Validation
 
-- PASS | uv run pytest, with a space in the temporary path | 798 passed, 12 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
+- PASS | uv run pytest, with a space in the temporary path | 803 passed, 12 skipped, covers AC-1 to AC-8, AC-10, AC-11 | Linux, uv 0.13.1 | implementer
 - PASS | newproj new word-count in a pseudo-terminal with Python, then every command its AGENTS.md lists | all exit 0, working tree clean after them, covers AC-1 and AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | git diff 12712faf -- docs/spec.md | empty, covers AC-9 | Linux | implementer
 - PASS | newproj new with 17 names special to uv, ruff, or the starter (foo-stubs, version, app, node-modules, ...), then the listed commands | all exit 0, covers AC-4 | Linux, uv 0.13.1 | implementer
@@ -96,7 +96,6 @@ Findings:
 
 - Decided by the user on 2026-12-31 (`TASK.md`, Context): one standard format for project facts, no interpretation of other wording or Markdown, and a limit on which findings block (D-012, E-028, item 5).
 - Decided by the user on 2026-12-27: the version is `0.2.0.dev0` until the user releases `0.2.0` (D-010). Without `--template-path` this checkout stops with an error, as intended.
-- Disputed severity (review at edba4a4, its four P2 findings): the behavior is reproduced, but the implementer holds that each is P3 under the blocking rule in `TASK.md` (Context, 2026-12-31), which limits blocking to ordinary answers, generated files, and files in the standard format, for the user's own projects. The inputs are a description of only `>`, a commit or extra-care rule of only `<span></span>`, a command that ends in a backslash-escaped space, and a copyright holder whose name contains the license-form blank `[fullname]`. The code is unchanged. The next reviewer should judge this independently.
 - Unverified: the terminal questions and the starter on macOS and Windows; only CI's automated tests cover them there.
 - `test_starter_commands_work` runs the real uv and downloads packages when uv's cache is empty.
 - Known limitation: printed commands are quoted for POSIX shells, and for PowerShell on Windows. In cmd.exe a path containing the name of a set variable between percent signs is expanded; cmd.exe has no quoting for that.
