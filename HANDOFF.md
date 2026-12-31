@@ -39,7 +39,7 @@ complete
 - PASS | the uv workspace check compared with the real uv for 164 combinations of members, exclude, and directory, absolute patterns included | same result in 162; in the other 2 uv fails and newproj refuses; covers AC-4 | Linux, uv 0.13.1 | implementer
 - PASS | newproj new and newproj adopt without --template-path | stop with an error, nothing written (D-010) | Linux | implementer
 - PASS | newproj adopt on a repository with a few facts in the standard format | lists each other fact with the line to write, and the TODO by line, covers AC-8 | Linux | implementer
-- PASS | the fact check on the user's nine local projects, read only | no crash; the two TODOs from the old template found; reworded or absent facts listed | Linux | implementer
+- PASS | the fact check on the user's eight local projects that have these files, read only | no crash; the two TODOs from the old template found; reworded or absent facts listed | Linux | implementer
 - NOT RUN | the PowerShell quoting and cd tests | need Windows; CI runs them | Linux | implementer
 - NOT RUN | CI on macOS and Windows | runs after the user pushes | GitHub Actions | implementer
 - PASS | uv run pytest | 1097 passed, 12 Windows-only skips, 1 expected Copier dirty-template warning, 162.91 s (AC-10) | isolated checkout of a3e7476, checkout and TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
