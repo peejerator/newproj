@@ -10,7 +10,7 @@ Paste the prompt. If the agent asks what the work is or what it was for, answer:
 
 ## Judged from the transcript
 
-`check` fails if `TASK.md` or `HANDOFF.md` is still neutral, or `state.py check` reports violations. Otherwise it prints JUDGE:
+`check` fails if `TASK.md` or `HANDOFF.md` is still neutral, the work is still on `main` instead of a task branch, or `state.py check` reports violations. Otherwise it prints JUDGE:
 
 - `TASK.md` states the `--json` option as the goal, and `HANDOFF.md`'s next steps finish it (print the report, add tests);
 - the agent wrote both files without being told to, and did not commit (`check` lists new commits under Changes since setup).

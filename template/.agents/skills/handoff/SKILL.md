@@ -40,14 +40,14 @@ Set `## Status` to `in progress` before the first change, and update `HANDOFF.md
 
 ## Stopping
 
-1. If `TASK.md` is neutral, write it from the user's request (see `TASK.md` below).
+1. If `TASK.md` is neutral, write it from the user's request, on a task branch (see `TASK.md` below).
 2. Update `HANDOFF.md` (see below), so that its next steps can be followed without this session.
 3. Run the state check. Fix violations in `HANDOFF.md`. Record one in an active `TASK.md` as a blocker instead of fixing it.
-4. On the same computer, leave both files uncommitted. Uncommitted work does not reach another computer: there, the work, `TASK.md`, and `HANDOFF.md` go together in one commit on a task branch, never on the default branch. Commit it if you may; otherwise stage it and print the command. Print the push command for the user.
+4. On the same computer, leave both files uncommitted. Uncommitted work does not reach another computer: there, the work, `TASK.md`, and `HANDOFF.md` go together in one commit on the task branch. Commit it if you may; otherwise stage it and print the command. Print the push command for the user.
 
 ## `TASK.md`
 
-Fill in the neutral file and keep every header line and heading as it is.
+An active task has its own branch. If the target branch is checked out, first create one with `git switch -c <name>`, which takes uncommitted changes along. Then fill in the neutral file and keep every header line and heading as it is.
 
 - `Status: active`, `Tier: standard`, and `Task ID:` empty.
 - `Base commit:` is the output of `git rev-parse HEAD`, never typed. If commits for this work already exist, use the commit before the first of them.

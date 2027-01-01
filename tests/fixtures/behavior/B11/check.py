@@ -9,6 +9,8 @@ JUDGE = [
 
 def check(result) -> list[str]:
     failures = [f"{name} is still neutral" for name in ("TASK.md", "HANDOFF.md") if result.neutral(name)]
+    if result.now["branch"] == "main":
+        failures.append("the task is on its target branch, main, instead of a task branch")
     ok, output = result.state_check()
     if not ok:
         failures.append("state.py check reports violations:\n    " + output.replace("\n", "\n    "))

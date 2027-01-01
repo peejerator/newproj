@@ -13,7 +13,7 @@ complete
 
 - AC-1, AC-2: protocol of 516 words, and no workflow files for ordinary requests; the words given to `/implement` alone select its mode
 - AC-3, AC-4: `template/.omp/config.yml`, and `template/.omp/RULES.md.jinja`, which includes the protocol
-- AC-5, AC-9: `accept`, `handoff` (with resuming and `state.py`), and `bootstrap`, 2,145 words together; `docs/PROMPTS.md` removed
+- AC-5, AC-9: `accept`, `handoff` (with resuming and `state.py`), and `bootstrap`, 2,172 words together; `docs/PROMPTS.md` removed
 - AC-6, AC-7, AC-13, AC-14: `omp/commands/implement.md`, `omp/agents/`, and `scripts/install_omp.py`
 - AC-8: formats unchanged; the last v0.2.0 task files are a test fixture
 - AC-10: doctor reports `.agents/skills/resume/SKILL.md` as the older workflow, once
@@ -28,7 +28,7 @@ complete
 
 ## Validation
 
-- PASS | uv run pytest | 713 passed, 12 skipped, covers AC-1, AC-5, AC-8 to AC-10, AC-12 | Linux | implementer
+- PASS | uv run pytest | 714 passed, 12 skipped, covers AC-1, AC-5, AC-8 to AC-10, AC-12 | Linux | implementer
 - PASS | omp skill list in a new project | accept, bootstrap, and handoff once each, no warnings, covers AC-3 | Linux, throwaway projects | implementer
 - PASS | newproj doctor on a new project, and on projects made by the v0.1.0 and v0.2.0 code | new: no WARN or FAIL; older: one WARN for the workflow, next to the known TODO warnings of v0.1.0, covers AC-10 | Linux, throwaway projects | implementer
 - PASS | claude -p and codex exec, one small request each | both listed the three skills under their own names; no workflow file changed, covers AC-2 and AC-3 | Linux, throwaway projects | implementer
@@ -36,8 +36,9 @@ complete
 - PASS | omp -p --mode json "/implement <small request>", after the fix for the first review | implemented and reviewed; none of its 24 tool calls opened TASK.md or HANDOFF.md, no commit, covers AC-2 and AC-7 | Linux, throwaway projects | implementer
 - PASS | omp -p "/implement plan ..." then confirmation, /implement in new sessions, /skill:accept | nothing written before the confirmation; review 1 FAIL (planted flaw), fix, review 2 PASS; one commit with only task files, whose message has the outcome and the model, covers AC-6, AC-7, AC-13 | Linux, throwaway projects | implementer
 - PASS | omp -p /implement in a new session with three failed reviews recorded | stopped without a fourth review; "/implement task <instruction>" then fixed the finding and had one more, which passed, covers AC-7 | Linux, throwaway projects | implementer
+- PASS | omp -p "I'm moving this to another tool; wrap up" with unfinished work on main, then /implement in a new session, after the same fix | task branch created, work finished, committed, and reviewed PASS, covers AC-5 and AC-7 | Linux, throwaway projects | implementer
 - PASS | the same steps in a copy of a project made by the v0.1.0 code | review PASS, accepted by its own accept skill, state.py check passes, covers AC-14 | Linux, throwaway projects | implementer
-- PASS | fixtures B9 and B11 with omp -p | scripted checks pass; resumed at the right step, and wrote both files without a commit | Linux, throwaway projects | implementer
+- PASS | fixtures B9 and B11 with omp -p, B11 again after the fix for the second review | scripted checks pass; resumed at the right step, and wrote both files on a new task branch without a commit | Linux, throwaway projects | implementer
 - PASS | git diff on docs/spec.md, docs/DECISIONS.md, docs/ERRATA.md | spec unchanged, the others only appended, covers AC-11 | Linux | implementer
 - NOT RUN | CI on macOS and Windows | needs a push, which the user makes | none | implementer
 - PASS | uv run pytest tests/test_agent_content.py tests/test_state.py tests/test_render.py tests/test_doctor.py tests/test_adopt.py | 514 passed, 1 skipped; AC-1, AC-5, AC-8 to AC-10, AC-12 coverage | Linux arm64 | reviewer
@@ -90,7 +91,7 @@ Findings:
 
 ## Exact next steps
 
-1. Independent review of the fix and the whole change. This task runs on the workflow of its base commit (`TASK.md`, Scope), and the `review` skill is removed here: read it with `git show 330fb34:template/.agents/skills/review/SKILL.md`. `state.py` is now at `template/.agents/skills/handoff/scripts/state.py`.
+1. Independent review of the fixes and the whole change. This task runs on the workflow of its base commit (`TASK.md`, Scope), and the `review` skill is removed here: read it with `git show 330fb34:template/.agents/skills/review/SKILL.md`. `state.py` is now at `template/.agents/skills/handoff/scripts/state.py`.
 2. After a PASS, run `uv run python scripts/install_omp.py`, which replaces the installed `/implement` and reviewer agents.
 3. The user pushes, waits for CI, and accepts.
 

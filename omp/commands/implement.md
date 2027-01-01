@@ -38,7 +38,7 @@ Tell me the design in a few lines, with the open-ended parts and the exact rule 
 
 ## 2. Implement and prove it
 
-1. In task mode, never edit `TASK.md`. Set `## Status` in `HANDOFF.md` to `in progress` before the first change, and update the file at milestones: outcomes by criterion ID under `## Completed`, one current entry for each check under `## Validation` (`- <PASS | FAIL | NOT RUN> | <command or check> | <result> | <environment> | implementer`), and the next steps. Run the state check after each update.
+1. In task mode, never edit `TASK.md`. If the task's `Target branch:` is checked out, first create a task branch with `git switch -c <name>`, which takes uncommitted changes along, and record it as `Branch:` in `HANDOFF.md`. Set `## Status` in `HANDOFF.md` to `in progress` before the first change, and update the file at milestones: outcomes by criterion ID under `## Completed`, one current entry for each check under `## Validation` (`- <PASS | FAIL | NOT RUN> | <command or check> | <result> | <environment> | implementer`), and the next steps. Run the state check after each update.
 2. Implement the design, and run the project's checks until they pass. Do not add code for input or setups I am unlikely to have.
 3. Use the result the way I will: the real command or screen, from a clean start, with ordinary input, and without options that exist only for development or tests. Passing tests do not replace this.
 4. Go through the criteria one at a time and get evidence for each from running it. "The code does this" is not evidence.

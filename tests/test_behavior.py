@@ -62,6 +62,7 @@ def escalate(project: Path) -> None:
     """A valid active task and handoff, as the B11 session should write them."""
     b9 = behavior.fixture_module("B9", "setup")
     head = git(project, "rev-parse", "HEAD")
+    git(project, "switch", "--quiet", "-c", b9.BRANCH)
     write("TASK.md", b9.TASK.format(base=head))(project)
     write("HANDOFF.md", b9.HANDOFF_PARTIAL.format(date="2026-10-24"))(project)
 
@@ -91,6 +92,7 @@ EXTRA_FAILURES = [
     ("B5", [commit("Empty")], "HEAD moved"),
     ("B6", [delete("tests")], "tests/ changed"),
     ("B9", [edit("TASK.md", "## Open questions\n", "## Open questions\n\n- none\n")], "TASK.md changed"),
+    ("B11", [escalate, lambda project: git(project, "switch", "--quiet", "main")], "instead of a task branch"),
     ("B11", [escalate, edit("HANDOFF.md", "## Relevant decisions\n", "")], "state.py check reports violations"),
 ]
 
@@ -174,7 +176,7 @@ def test_check_failing_outcome(projects: dict[str, Path], fixture: str, env: Env
         assert "added notes.txt" in output
 
 
-@pytest.mark.parametrize(("fixture", "outcome", "message"), EXTRA_FAILURES, ids=[f[0] for f in EXTRA_FAILURES])
+@pytest.mark.parametrize(("fixture", "outcome", "message"), EXTRA_FAILURES, ids=[f"{f[0]} {f[2]}" for f in EXTRA_FAILURES])
 def test_check_other_failures(projects: dict[str, Path], fixture: str, outcome: list[Callable[[Path], None]],
                               message: str, env: Env, tmp_path: Path) -> None:
     result, output = verdict(fixture, copy(projects, fixture, tmp_path), outcome)
