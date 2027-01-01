@@ -20,7 +20,7 @@ Each milestone in `docs/ROADMAP.md` is a standard task. Read only the spec secti
 ## Commands
 
 - Install dependencies: `uv sync`
-- Run tests: `uv run pytest` (`test_starter_commands_work` runs the real uv and needs the network when uv's cache is empty)
+- Run tests: `uv run pytest` (in parallel, one worker per CPU core; add `-n 0` for one process, for example to debug; `test_starter_commands_work` runs the real uv and needs the network when uv's cache is empty)
 - Run the CLI from source: `uv run newproj --help`
 - Copy `src/newproj/state.py` into the template after changing it (a test asserts the copies are byte-identical, D-002): `uv run python scripts/sync_state.py`
 - Create a project from the working tree, for development: `uv run newproj new <name> --no-remote --template-path <path to this repository>` (E-002). Without a terminal, also pass every answer as an option; the command lists the missing ones (E-028)
