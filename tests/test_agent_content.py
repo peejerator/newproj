@@ -273,6 +273,12 @@ def test_reviewers_share_one_body() -> None:
     assert bodies[0] == bodies[1]
 
 
+def test_implement_selects_ordinary_work_without_the_workflow_files() -> None:
+    modes = read(OMP / "commands" / "implement.md").split("Pick the mode from these words alone, without opening a file:")[1]
+    quick = next(line for line in modes.splitlines() if line.startswith("- **Quick mode**, for every other request."))
+    assert "Do not read, create, or update `TASK.md` or `HANDOFF.md`, and do not check whether a task is active." in quick
+
+
 def test_implement_needs_no_project_skill_to_plan_or_review() -> None:
     for path in [OMP / "commands" / "implement.md", *REVIEWERS]:
         text = read(path)

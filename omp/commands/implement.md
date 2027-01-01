@@ -1,17 +1,17 @@
 ---
 description: Plan the simplest design, implement it, prove it works, then have it reviewed and fix what blocks. With "plan", only write a tracked task
-argument-hint: "[request | plan <request>], or empty for the active task or current changes"
+argument-hint: "[request | plan <request> | task <instruction>], or empty for the active task or current changes"
 ---
 
 Plan the work below, implement it, prove it works, then have it reviewed and fix what blocks, without waiting for me in between unless a step says to ask. The review is there to catch what you missed, not to finish the work: aim for a first version that passes.
 
 Work: $ARGUMENTS
 
-Pick the first mode that applies:
+Pick the mode from these words alone, without opening a file:
 
-- **Plan mode**, when the first word of the work is `plan`. The request is the rest. Follow only "Plan a tracked task" below, then stop.
-- **Task mode**, when `TASK.md` has `Status: active`. The work is that task. If I also gave a request above, it is an instruction within the task; if it goes beyond the task, ask me.
-- **Quick mode**, otherwise. The work is my request, or the uncommitted changes if I gave none. If there are none either, say so and stop. Do not read, create, or update `TASK.md` or `HANDOFF.md`.
+- **Plan mode**, when the first word is `plan`. The request is the rest. Follow only "Plan a tracked task" below, then stop.
+- **Task mode**, when there are no words, or the first word is `task`. The work is the task in `TASK.md`, and any words after `task` are an instruction within it; if they go beyond the task, ask me. If `TASK.md` does not have `Status: active`, use quick mode instead.
+- **Quick mode**, for every other request. The work is my request, or the uncommitted changes if I gave none. If there are none either, say so and stop. Do not read, create, or update `TASK.md` or `HANDOFF.md`, and do not check whether a task is active.
 
 `TASK.md` is the contract of a tracked task and `HANDOFF.md` the report on it. In both, keep every header line and `##` heading exactly as it is. "The state check" is `uv run --no-project <script> check`, where `<script>` is `.agents/skills/handoff/scripts/state.py`, or `.agents/skills/resume/scripts/state.py` in a project with the older workflow, unless `AGENTS.md` gives its own command. Where an older project's protocol or skills say otherwise about planning, reviewing, or committing the start of a task or a review record, this command applies.
 
@@ -111,7 +111,7 @@ Check the record as in step 3.
 - A part you already fixed blocks again and you have not simplified its design yet: do that, not another patch. If it blocks even after that, stop.
 - Three reviews have finished and something still blocks.
 
-When you stop with something blocking, do not fix it. Tell me what it is, whether I am likely to ever meet it, why the reviews have not settled it, and the simpler design or narrower criterion you recommend. If I then ask for another run, it allows one more review.
+When you stop with something blocking, do not fix it. Tell me what it is, whether I am likely to ever meet it, why the reviews have not settled it, and the simpler design or narrower criterion you recommend. If I then ask for another run, for example with `/implement task <instruction>`, it allows one more review.
 
 ## 5. Report
 
