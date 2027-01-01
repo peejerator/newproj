@@ -602,12 +602,15 @@ def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFi
     ignore = env.tmp / "global-ignore"
     ignore.write_text("*.lock\ntests/\n", encoding="utf-8")
     subprocess.run(["git", "config", "--global", "core.excludesFile", str(ignore)], check=True)
+    (env.tmp / "git-template" / "info").mkdir(parents=True)
+    (env.tmp / "git-template" / "info" / "exclude").write_text("tests/\n", encoding="utf-8")
+    subprocess.run(["git", "config", "--global", "init.templateDir", str(env.tmp / "git-template")], check=True)
     env.monkeypatch.setenv("FAKE_UV_MODE", "fail")
     args = python_options(commits="skip")
     assert newproj("new", "demo", *args, "--template-path", str(env.template)) == 1
     project = env.work / "demo"
     assert (project / "pyproject.toml").is_file()
-    assert not (project / ".git").exists()
+    assert git(project, "rev-list", "--all") == ""
     assert env.gh_calls() and not any(call.startswith("repo create") for call in env.gh_calls())
     out, err = capfd.readouterr()
     assert last_block(out) == ["Skipped, left out:", "  who makes commits (AGENTS.md)"]
@@ -618,17 +621,12 @@ def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFi
     # The printed Git steps finish the project.
     env.monkeypatch.setenv("FAKE_UV_MODE", "ok")
     subprocess.run([shutil.which("uv"), "lock"], cwd=project, check=True)
-    git(project, "init", "-b", "main")
-    git(project, "config", "core.hooksPath", ".githooks")
-    (project / ".venv").mkdir()
-    (project / ".venv" / "x").write_text("x\n", encoding="utf-8")
-    git(project, "-c", "core.excludesFile=", "add", "-A")
+    git(project, "add", "--force", "uv.lock")
     git(project, "commit", "-m", MESSAGE)
-    assert steps[2:6] == ["git init -b main", "git config core.hooksPath .githooks", "git -c core.excludesFile= add -A",
-                          f'git commit -m "{MESSAGE}"']
+    assert steps[2:4] == ["git add --force uv.lock", f'git commit -m "{MESSAGE}"']
     assert_committed(project)
     files = git(project, "ls-files").splitlines()
-    assert "uv.lock" in files and "tests/test_main.py" in files and ".venv/x" not in files
+    assert "uv.lock" in files and "tests/test_main.py" in files
 
 
 def test_starter_refuses_the_name_of_its_own_tool(env: Env, capfd: pytest.CaptureFixture[str]) -> None:

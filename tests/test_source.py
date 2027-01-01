@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
+from plumbum import local
 
 from conftest import Env, git, newproj, options
 from newproj import source
@@ -28,6 +29,21 @@ def template_repo(env: Env) -> Path:
     git(repo, "add", "--all")
     git(repo, "commit", "--quiet", "-m", "Template")
     return repo
+
+
+def test_uncommitted_template_ignores_the_users_ignore_rules(env: Env) -> None:
+    repo = template_repo(env)
+    (repo / "copier.yml").write_text((repo / "copier.yml").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    ignore = env.tmp / "global-ignore"
+    ignore.write_text("tests/\n", encoding="utf-8")
+    (env.tmp / "git-template" / "info").mkdir(parents=True)
+    (env.tmp / "git-template" / "info" / "exclude").write_text("src/\n", encoding="utf-8")
+    git(repo, "config", "--global", "core.excludesFile", ignore.as_posix())
+    git(repo, "config", "--global", "init.templateDir", (env.tmp / "git-template").as_posix())
+    with local.env(GIT_CONFIG_GLOBAL=str(env.gitconfig)):  # plumbum copied the environment before the test
+        source.render({"project_name": "demo", "starter": True}, env.work / "demo", repo, quiet=True)
+    assert (env.work / "demo" / "tests" / "test_main.py").is_file()
+    assert (env.work / "demo" / "src" / "demo" / "__init__.py").is_file()
 
 
 def fake_copier(monkeypatch: pytest.MonkeyPatch, failures: list[Exception]) -> list[str]:

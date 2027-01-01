@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from importlib.metadata import version
 from pathlib import Path, PureWindowsPath
 
 import copier
+from plumbum import local  # Copier's own dependency, which runs its Git commands
 
 from newproj.tools import run
 
@@ -96,6 +100,21 @@ def git_failed(error: Exception) -> bool:
     return bool(argv) and PureWindowsPath(str(argv[0])).stem.lower() == "git"  # Splits on / and \ on any OS.
 
 
+@contextmanager
+def own_ignore_rules() -> Iterator[None]:
+    """Run Copier's Git commands without the user's ignore rules.
+
+    For a template with uncommitted changes, Copier builds a commit with `git add`, which would leave out every
+    template file that matches them. They come from core.excludesFile, and from info/exclude in init.templateDir.
+    """
+    count = int(local.env.get("GIT_CONFIG_COUNT") or 0)
+    with tempfile.TemporaryDirectory(prefix="newproj-git-", ignore_cleanup_errors=True) as empty:
+        with local.env(**{"GIT_TEMPLATE_DIR": empty, "GIT_CONFIG_COUNT": str(count + 1),
+                          f"GIT_CONFIG_KEY_{count}": "core.excludesFile",
+                          f"GIT_CONFIG_VALUE_{count}": (Path(empty) / "none").as_posix()}):
+            yield
+
+
 def copy(src: Path, target: Path, ref: str, options: dict) -> None:
     """`copier copy` from a local repository, retried once if a Git command fails (#35).
 
@@ -105,7 +124,8 @@ def copy(src: Path, target: Path, ref: str, options: dict) -> None:
     for attempt in (1, 2):
         wait_for_maintenance(src)
         try:
-            copier.run_copy(str(src), target, vcs_ref=ref, **options)
+            with own_ignore_rules():
+                copier.run_copy(str(src), target, vcs_ref=ref, **options)
             return
         except Exception as error:
             if attempt == 2 or not git_failed(error):

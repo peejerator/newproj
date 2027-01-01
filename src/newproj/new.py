@@ -199,9 +199,8 @@ def create_repository(args: argparse.Namespace, owner: str) -> list[str]:
 
 def print_unlocked(args: argparse.Namespace, owner: str, target: Path) -> None:
     """How to finish by hand when uv.lock could not be created."""
-    # The user's global ignore rules must not leave any file out; the project's own rules still apply.
-    steps = [LOCK, ["git", "init", "-b", "main"], ["git", "config", "core.hooksPath", HOOKS_PATH],
-             ["git", "-c", "core.excludesFile=", "add", "-A"], ["git", "commit", "-m", commit_message()]]
+    # The other files are already staged.
+    steps = [LOCK, ["git", "add", "--force", "uv.lock"], ["git", "commit", "-m", commit_message()]]
     if not args.no_remote:
         steps += [create_repository(args, owner), SET_HEAD]
     print(f"newproj new: uv lock did not create uv.lock, so nothing was committed. "
@@ -212,15 +211,12 @@ def print_unlocked(args: argparse.Namespace, owner: str, target: Path) -> None:
         print(f"  {command_line(step)}", file=sys.stderr)
 
 
-def commit(target: Path, files: list[str]) -> str:
-    message = commit_message()
+def stage(target: Path, files: list[str]) -> None:
+    """Create the repository and stage `files`: exactly those newproj created, whatever the user's ignore rules say."""
     git_or_fail(target, "init", "--quiet", "-b", "main")
     git_or_fail(target, "config", "core.hooksPath", HOOKS_PATH)
     for start in range(0, len(files), 100):
-        # These are exactly the files newproj created; the user's global ignore rules must not leave any out.
         git_or_fail(target, "add", "--force", "--", *files[start:start + 100])
-    git_or_fail(target, "commit", "--quiet", "-m", message, capture=False)
-    return message
 
 
 def publish(args: argparse.Namespace, owner: str, target: Path) -> int:
@@ -321,14 +317,19 @@ def main(args: argparse.Namespace) -> int:
 
 def finish(args: argparse.Namespace, owner: str, target: Path, starter: bool, open_items: str) -> int:
     """Lock, commit, and publish the rendered project, then print the open items."""
-    if starter and not lock(target):
-        print_unlocked(args, owner, target)
-        if open_items:
-            print(f"\n{open_items}")
-        return 1
     files = generated_files(target)
+    message = commit_message()
     try:
-        message = commit(target, files)
+        stage(target, files)
+        if starter:
+            if not lock(target):
+                print_unlocked(args, owner, target)
+                if open_items:
+                    print(f"\n{open_items}")
+                return 1
+            git_or_fail(target, "add", "--force", "uv.lock")
+            files.append("uv.lock")
+        git_or_fail(target, "commit", "--quiet", "-m", message, capture=False)
     except RuntimeError as error:
         print(f"newproj new: {error}", file=sys.stderr)
         print(f"The rendered files are in {shown(target)}.", file=sys.stderr)
