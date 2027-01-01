@@ -41,46 +41,47 @@ complete
 - PASS | newproj adopt on a repository with a few facts in the standard format | lists each other fact with the line to write, and the TODO by line, covers AC-8 | Linux | implementer
 - PASS | the fact check on the user's eight local projects that have these files, read only | no crash; the two TODOs from the old template found; reworded or absent facts listed | Linux | implementer
 - PASS | CI run 53065256793 at 273d5d2: uv run pytest and state.py under Python 3.9 | 803 passed, 12 skipped on each system; on Windows the PowerShell quoting and cd tests ran, and the 12 POSIX shell cases were skipped | GitHub Actions on Linux, macOS, and Windows | implementer
-- PASS | uv run pytest | 803 passed, 12 skipped, one expected Copier dirty-template warning, 203.74 s (AC-10) | isolated HEAD archive and TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
-- PASS | Create word-count and go-tool in pseudo-terminals and run all five commands from word-count/AGENTS.md | blank choices and text retried; all commands exited 0; run printed word-count 0.1.0; starter and lock tracked despite `*.lock` and `tests/` global ignores; Go accepted none and separated TODO and skip (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces and an ampersand | reviewer
-- FAIL | Create a Python project with UV_OFFLINE=1 and an empty uv cache; restore the cache and run the printed recovery steps in sh | lock failure left no .git; recovery committed uv.lock but omitted the starter test under the global `tests/` ignore (AC-4) | Linux, isolated Git config | reviewer
-- PASS | newproj new with `--language go`, other facts omitted, and empty piped stdin; repeat with complete options and a command with a trailing escaped space | first listed nine missing options; second rejected the command with quoting advice; neither wrote a project (AC-6) | Linux | reviewer
-- PASS | Run doctor before and after filling TODO and skipped items, then adopt a repository with the same filled MIT holder | doctor warned by line without failing; filling items cleared messages; adopt accepted the holder, named a missing command, preserved the existing files, and added no starter (AC-7, AC-8) | Linux | reviewer
-- FAIL | Create with `--description='>' --commits='<span></span>' --formal-areas='<span></span>'`; send EOF at new's description prompt and after approving Git initialization in adopt; compare with uv lock for `members = ["d**o"]` | Markdown values are visually empty; new repeats answered options; adopt leaves .git despite the message; the invalid workspace pattern gets the wrong diagnosis | Linux | reviewer
-- PASS | git diff --check 12712faf...HEAD; compare protected paths and appended entries; run state.py report with --neutral-dir | clean snapshot, base ancestry, protected files unchanged, decisions and errata append only (AC-9) | Linux | reviewer
-- NOT RUN | Native macOS and Windows, exact-commit CI, and live GitHub publication | environment: Linux only and CI pending push; skipped: live publication, fake remote exercised by pytest | Linux | reviewer
+- PASS | uv run pytest | 803 passed, 12 skipped, one expected Copier dirty-template warning, 161.31 s (AC-10) | isolated HEAD snapshot, TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
+- PASS | Create word-count and go-tool in pseudo-terminals and run all five listed Python commands | blank choice and text answers retried; all commands exited 0; run printed word-count 0.1.0; clean-template initial commit contained the starter and lock; Go accepted none and reported TODO and skip separately (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces and an ampersand, global `tests/` and `*.lock` ignores | reviewer
+- PASS | Create a Python project with UV_OFFLINE=1 and an empty UV_CACHE_DIR, then run the printed recovery steps with normal uv access | failure left no .git; recovery tracked the starter and lock despite core.excludesFile rules (AC-4) | Linux, clean template | reviewer
+- FAIL | Repeat lock failure and recovery with `tests/` in `init.templateDir`'s info/exclude; clone and run `uv run pytest` | recovery committed uv.lock but omitted tests/test_main.py; clone's pytest exited 5 (AC-4) | Linux, isolated Git config | reviewer
+- FAIL | Create from a template with an unrelated uncommitted README edit and a global `tests/` ignore, then run `uv run pytest` | creation succeeded and committed uv.lock but omitted tests/test_main.py; pytest exited 5 (AC-4) | Linux, isolated Git config | reviewer
+- PASS | Run new with only `--language go` and piped stdin; run doctor before and after filling TODOs and skips; adopt with the filled MIT holder and a missing build line | new listed nine missing options without writes; doctor identified TODOs by line and skips by fact then cleared both; adopt identified the missing build fact, preserved existing files, and added no starter (AC-6 to AC-8) | Linux | reviewer
+- FAIL | Try empty-rendering Markdown values, EOF during new and adopt, and an invalid `d**o` uv workspace glob | confirmed the four P3 findings below | Linux, real terminals and uv | reviewer
+- PASS | git diff --check 12712faf...HEAD; compare protected paths and appended entries; run state.py report with --neutral-dir | base is an ancestor; protected files are unchanged; decisions and errata are append only; only HANDOFF.md differs from the reported CI commit (AC-9) | Linux | reviewer
+- NOT RUN | Native macOS and Windows, CI on the exact reviewed commit, and live GitHub publication | environment: Linux only and no exact-commit run verified; skipped: live publication, fake remote exercised by pytest | Linux | reviewer
 
 ## Review
 
 Outcome: FAIL
 Reviewer: OMP/gpt-6.2-sol, 2026-12-31
-Reviewed at: 5f3be505740944419729860d22a889372398b284
+Reviewed at: cde9896b17642899dc36f197162726c4b547807f
 Contract: 4fbe408cf9dc1c86dfe8eb7ab3c416bb85d4161a
 Working tree clean at review: yes
 Baseline: base-commit diff
 Artifact coverage: complete
 Validation provenance: reviewer-executed
 
-- AC-1: VERIFIED | Python and Go pseudo-terminals asked all applicable questions, showed both text sentinels, and retried empty choice and text answers.
-- AC-2: VERIFIED | Reviewed generated facts and tested skip and TODO combinations with and without the starter. Only explicit TODO answers introduce placeholders.
-- AC-3: VERIFIED | The Go terminal run and render tests show skipped items omitted, named TODOs in place, and a final by-file summary. Python announced no open items.
-- AC-4: UNSATISFIED | All five listed commands worked; the successful initial commit contained the starter and uv.lock despite global ignore rules. Missing uv stops before writes, and lock failure leaves no commit, but the printed recovery can make an incomplete initial commit.
-- AC-5: VERIFIED | The Go terminal prompted for all four commands; it accepted `none`, and the render tests cover `none` for all four.
-- AC-6: VERIFIED | With only Go chosen and empty piped stdin, the CLI listed all nine missing options, failed, and wrote nothing. CLI tests exercise option-based skips and TODOs.
-- AC-7: VERIFIED | Doctor reported TODOs by line and skips as INFO without failing, and stopped reporting filled items in standard format. The suite also covers legacy TODO lines.
-- AC-8: VERIFIED | Adoption preserved the existing project-owned files, reported the missing build command without adding a placeholder, accepted the filled holder, and added no starter.
-- AC-9: VERIFIED | E-028 records every named section. The base diff leaves the frozen spec and protected workflow files unchanged and appends decisions and errata.
-- AC-10: VERIFIED | `uv run pytest`: 803 passed, 12 skipped; CLI, render, doctor, and adopt tests cover the requested criteria, though the combined recovery and global-ignore case is missing.
-- AC-11: VERIFIED | Both terminals asked the two questions. Go printed the chosen rules in AGENTS.md; Python with `none` added no extra-care rule and listed no skip.
+- AC-1: VERIFIED | Python and Go terminal runs asked all applicable questions, showed both sentinels on text prompts, and retried empty choice and text answers.
+- AC-2: VERIFIED | Render tests cover answer, skip, and TODO combinations with and without the starter; only explicit TODO answers create project-fact placeholders.
+- AC-3: VERIFIED | The Go run and render tests show skipped facts omitted and named TODOs in place. The final output separates them by file; the Python run reported no open items.
+- AC-4: UNSATISFIED | All five listed Python commands worked with a clean template, and the successful initial commit contained the starter and uv.lock. Missing uv preflight passed in pytest. Recovery now handles core.excludesFile, but both failures below omit the starter test and make its listed command exit 5.
+- AC-5: VERIFIED | Go prompted for build, test, run, and lint and accepted `none` for all four.
+- AC-6: VERIFIED | With only Go chosen and piped stdin, new listed all nine missing options, exited 1, and wrote nothing. CLI tests cover option-based skips and TODOs.
+- AC-7: VERIFIED | Doctor warned by file and line, reported still-missing skips as INFO, exited 0, and dropped the diagnostics after filling those fields in standard format. The suite checks legacy placeholders.
+- AC-8: VERIFIED | Adoption preserved existing project-owned files, named a missing build fact without writing a placeholder, recognized the filled holder, and did not add a starter.
+- AC-9: VERIFIED | E-028 covers all five named sections. The base diff leaves the frozen spec and protected workflow files unchanged and appends decisions and errata.
+- AC-10: VERIFIED | `uv run pytest` passed: 803 passed, 12 skipped. Tests cover AC-1 to AC-8 and AC-11, but miss the two AC-4 combinations below.
+- AC-11: VERIFIED | Both terminal runs asked the two questions. Go wrote the selected commit and extra-care rules; Python with `none` wrote no extra-care rule and listed no skip.
 
 Findings:
-- P2 (blocking), `src/newproj/new.py:203`: Set `core.excludesFile` to a file containing `tests/` and create a Python project with ordinary answers, `UV_OFFLINE=1`, and an empty `UV_CACHE_DIR`. Restore normal uv access and run the printed recovery steps. The commit contains `uv.lock` but not `tests/test_main.py` because recovery only force-adds the lock. A clone lacks the test and its listed pytest command finds no tests. AC-4 requires recovery instructions that finish creation and an initial commit containing the starter and `uv.lock`; the December 31 Context clause covers generated files.
-- P3 (not blocking), `src/newproj/facts.py:38-39,132-138`: Create with `--description='>' --commits='<span></span>' --formal-areas='<span></span>'`. These values render without visible text. These are not ordinary descriptions or rules; the December 31 Context clause excludes interpreting other Markdown.
-- P3 (not blocking), `src/newproj/new.py:137-146`: Set `[tool.uv.workspace]` with `members = ["d**o"]` above a Python project named `demo`. New claims workspace membership; uv diagnoses an invalid recursive glob. This is a diagnostic mismatch for invalid uv configuration.
-- P3 (not blocking), `src/newproj/adopt.py:98-102,420-424`: Adopt an empty directory, approve `git init`, and send EOF at the language question. Adoption says nothing was written, though `.git` remains.
-- P3 (not blocking), `src/newproj/new.py:266-272,298-300`: Start in a terminal without fact options, select Python and no license, then send EOF at the description prompt. Nothing is written, but the diagnostic repeats answered choices and lists inapplicable command and MIT holder options.
-- At this snapshot the prior successful-path global-ignore failure is fixed, an escaped trailing space is rejected with quoting advice rather than silently changed, and the filled `The [fullname] Project` holder is recognized by doctor and adopt.
-- The user confirmed the criteria on 2026-12-26. Implementation used OMP/claude-opus-5-6; this independent review used OMP/gpt-6.2-sol.
+- P2 (blocking), `src/newproj/new.py:203-204`: Configure `init.templateDir` to a Git template with `tests/` in `info/exclude`. Create a Python project with ordinary answers, `UV_OFFLINE=1`, and an empty `UV_CACHE_DIR`. Restore normal uv access and run the printed recovery steps. Recovery disables core.excludesFile, not `.git/info/exclude`, so the initial commit has `uv.lock` but not the generated `tests/test_main.py`. In a clone, `uv run pytest` exits 5. This violates TASK.md AC-4's recovery and initial-commit requirements and affects generated files under the December 31 Context clause. The prior core.excludesFile-only reproduction is fixed.
+- P2 (blocking), `src/newproj/source.py:124-127`, `src/newproj/new.py:329-337`: Set a global Git exclude rule `tests/`, make an unrelated uncommitted edit to the template checkout's root README, and create an ordinary Python project with `--template-path` pointing at that checkout. Copier's dirty-template staging drops the tracked starter test. New exits 0 and commits the lock without the test; its listed `uv run pytest` exits 5. This confirms the handoff's development limitation and violates TASK.md AC-4's starter and working-test requirements for generated files under the December 31 Context clause.
+- P3 (not blocking), `src/newproj/facts.py:38-39,134-139`: Create with `--description='>' --commits='<span></span>' --formal-areas='<span></span>'`. All three values can render with no visible text. These are not ordinary answers; the Context clause excludes interpretation of other Markdown.
+- P3 (not blocking), `src/newproj/new.py:137-146`: Set `[tool.uv.workspace]` with `members = ["d**o"]` above a Python target named `demo`. New reports membership; uv reports an invalid recursive glob instead.
+- P3 (not blocking), `src/newproj/adopt.py:98-102,420-424`: Adopt an empty directory, approve `git init`, and send EOF at the language prompt. Adoption says nothing was written, but `.git` remains.
+- P3 (not blocking), `src/newproj/new.py:267-272,299-301`: Start in a terminal without fact options, choose Python and no license, and send EOF at the description prompt. Nothing is written, but the error repeats already-answered choices and lists inapplicable command and MIT holder options.
+- The user confirmed the criteria on 2026-12-26. The implementing model was OMP/claude-opus-5-6; this independent review used OMP/gpt-6.2-sol.
 
 ## Exact next steps
 
