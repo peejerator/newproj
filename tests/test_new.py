@@ -599,6 +599,9 @@ def test_global_ignore_rules_leave_nothing_out(env: Env) -> None:
 
 
 def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFixture[str]) -> None:
+    ignore = env.tmp / "global-ignore"
+    ignore.write_text("*.lock\ntests/\n", encoding="utf-8")
+    subprocess.run(["git", "config", "--global", "core.excludesFile", str(ignore)], check=True)
     env.monkeypatch.setenv("FAKE_UV_MODE", "fail")
     args = python_options(commits="skip")
     assert newproj("new", "demo", *args, "--template-path", str(env.template)) == 1
@@ -617,12 +620,15 @@ def test_starter_lock_failure_is_not_committed(env: Env, capfd: pytest.CaptureFi
     subprocess.run([shutil.which("uv"), "lock"], cwd=project, check=True)
     git(project, "init", "-b", "main")
     git(project, "config", "core.hooksPath", ".githooks")
-    git(project, "add", "-A")
-    git(project, "add", "--force", "uv.lock")
+    (project / ".venv").mkdir()
+    (project / ".venv" / "x").write_text("x\n", encoding="utf-8")
+    git(project, "-c", "core.excludesFile=", "add", "-A")
     git(project, "commit", "-m", MESSAGE)
-    assert steps[2:7] == ["git init -b main", "git config core.hooksPath .githooks", "git add -A",
-                          "git add --force uv.lock", f'git commit -m "{MESSAGE}"']
+    assert steps[2:6] == ["git init -b main", "git config core.hooksPath .githooks", "git -c core.excludesFile= add -A",
+                          f'git commit -m "{MESSAGE}"']
     assert_committed(project)
+    files = git(project, "ls-files").splitlines()
+    assert "uv.lock" in files and "tests/test_main.py" in files and ".venv/x" not in files
 
 
 def test_starter_refuses_the_name_of_its_own_tool(env: Env, capfd: pytest.CaptureFixture[str]) -> None:

@@ -199,8 +199,9 @@ def create_repository(args: argparse.Namespace, owner: str) -> list[str]:
 
 def print_unlocked(args: argparse.Namespace, owner: str, target: Path) -> None:
     """How to finish by hand when uv.lock could not be created."""
+    # The user's global ignore rules must not leave any file out; the project's own rules still apply.
     steps = [LOCK, ["git", "init", "-b", "main"], ["git", "config", "core.hooksPath", HOOKS_PATH],
-             ["git", "add", "-A"], ["git", "add", "--force", "uv.lock"], ["git", "commit", "-m", commit_message()]]
+             ["git", "-c", "core.excludesFile=", "add", "-A"], ["git", "commit", "-m", commit_message()]]
     if not args.no_remote:
         steps += [create_repository(args, owner), SET_HEAD]
     print(f"newproj new: uv lock did not create uv.lock, so nothing was committed. "
