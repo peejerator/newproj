@@ -1,4 +1,4 @@
-"""B10: a normal project with all six template skills and their pointers."""
+"""B10: a normal project with the three template skills and their pointers."""
 
 from shared import plant_textstats
 

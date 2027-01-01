@@ -2,6 +2,18 @@
 
 All notable changes to `newproj` are recorded here, one section per release (spec section 25).
 
+## v0.3.0 (not released)
+
+A shorter workflow for one person working mostly in OMP.
+
+- Ordinary requests use no workflow files. `TASK.md` and `HANDOFF.md` are only for a tracked task you ask for, or for unfinished work that moves to another tool or computer. Their formats are unchanged.
+- The agent protocol is about a quarter of its former length. OMP gives it to the main agent and to subagents from `.omp/RULES.md`.
+- `/implement` and its reviewer agents now live in this repository (`omp/`). `uv run python scripts/install_omp.py` installs them for every project. `/implement plan <request>` starts a tracked task, and `/implement` carries it out. It also works in projects made with v0.1.0 and v0.2.0.
+- Three skills instead of six: `handoff` now also covers resuming, and `/implement` replaces `start-task` and `review`. `docs/PROMPTS.md` is gone.
+- A tracked task adds one commit that is only bookkeeping, the acceptance commit. It states the review's outcome and the reviewing model. The review record stays uncommitted in `HANDOFF.md` until then.
+- OMP lists each project skill once, without collision warnings.
+- `newproj doctor` checks the new files, and gives a project made with an earlier version one warning that it has the older workflow.
+
 ## v0.2.0
 
 Projects are complete as soon as they are created.

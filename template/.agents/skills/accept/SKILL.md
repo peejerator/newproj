@@ -6,39 +6,34 @@ disable-model-invocation: true
 
 # Accept
 
-Record the user's acceptance of the current task. Acceptance belongs to the user: run this skill only on the user's explicit instruction. Never commit, push, or merge yourself; stage the files and print the commands for the user. The rules this skill applies are in `docs/AGENT_PROTOCOL.md`.
+Record the user's acceptance of the current task. Run this only on the user's explicit instruction. Never commit, push, or merge: stage the files and print the commands.
 
 ## Steps
 
-1. Read `TASK.md` and `HANDOFF.md`. Note the task's goal, `Target branch:`, and the current branch (`git branch --show-current`).
-2. Verify that the review is a current PASS. Run each command and compare its output:
-   - `## Review` in `HANDOFF.md` has `Outcome: PASS`;
-   - `git rev-parse HEAD` equals `Reviewed at:`, or `git diff --name-only <Reviewed at> HEAD` lists only `HANDOFF.md`;
-   - `git status --short` shows no changes outside `HANDOFF.md`;
+1. Read `TASK.md` and `HANDOFF.md`. Note the goal, `Target branch:`, the current branch, and the `Outcome:` and `Reviewer:` lines under `## Review`; step 4 clears them.
+2. Check that the review is a current PASS:
+   - `## Review` has `Outcome: PASS`;
+   - `git diff --name-only <Reviewed at> HEAD` lists nothing, or only `HANDOFF.md`;
+   - `git status --short` shows no changes outside `HANDOFF.md`, which is normally uncommitted;
    - `git hash-object TASK.md` equals `Contract:`.
-3. If any check fails, report which one and stop. Continue only if the user then explicitly accepts without a current PASS, and record that in the commit message (step 6). Never make that choice yourself. For formal-risk work, say that a current PASS is required for normal acceptance.
-4. Copy the neutral files byte for byte, never retyping them:
-   - `.agents/skills/handoff/neutral/TASK.md` to `TASK.md`;
-   - `.agents/skills/handoff/neutral/HANDOFF.md` to `HANDOFF.md`.
-
-   Copy with a tool that preserves bytes (`cp` in bash or zsh, `Copy-Item` in PowerShell). Then run `uv run --no-project .agents/skills/resume/scripts/state.py check` from the repository root, or, where `uv` is unavailable, `python3 .agents/skills/resume/scripts/state.py check` on macOS and Linux or `py -3 .agents/skills/resume/scripts/state.py check` on Windows. It is read-only and prints each violation with its file and line. It must report no violations; with both files neutral, it confirms they are byte-identical to the neutral copies. If no Python is available, check instead that `git hash-object` gives the same result for each copy and its source.
-5. Stage both files: `git add TASK.md HANDOFF.md`.
-6. Print the commands for the user as one block joined with `&&`, so a failing step stops the rest. The acceptance commit comes first, on the task branch, before any switch or merge. Use no AI attribution and the real branch names. On the default branch, the block is the commit alone:
+3. If a check fails, say which and stop. Continue only if the user then explicitly accepts without a current PASS. Uncommitted changes outside `HANDOFF.md` are never part of the acceptance commit.
+4. Copy the neutral files byte for byte with `cp` (`Copy-Item` in PowerShell), never retyping them: `.agents/skills/handoff/neutral/TASK.md` to `TASK.md`, and `.agents/skills/handoff/neutral/HANDOFF.md` to `HANDOFF.md`. Then run `uv run --no-project .agents/skills/handoff/scripts/state.py check`, which must report no violations. Without `uv`, use `python3 .agents/skills/handoff/scripts/state.py check`, or `py -3 .agents/skills/handoff/scripts/state.py check` on Windows. If no Python is available, compare `git hash-object` of each copy and its source.
+5. Stage both: `git add TASK.md HANDOFF.md`.
+6. Print the commands as one block joined with `&&`, with the real names and no AI attribution. The commit states the review's outcome and the reviewing model, as its `Reviewer:` line gives it:
 
    ```text
-   git commit -m "Accept <task goal in a few words>"
+   git commit -m "Accept <goal in a few words>" -m "Review: PASS by <tool/model>"
    ```
 
-   On any other branch, it also integrates the task branch:
+   Without a current PASS, the second message is `"Review: <recorded outcome> by <tool/model>, not a current PASS. <The user's reason>"`, or `"Review: none. <The user's reason>"` when no review is recorded.
+
+   On the target branch, the block is the commit alone. On a task branch with a remote, it goes on:
 
    ```text
-   git commit -m "Accept <task goal in a few words>" && git push && git switch <target branch> && git pull --ff-only && git merge --ff-only <task branch> && git push && git branch -d <task branch> && git push <remote> --delete <task branch>
+   git commit -m "..." -m "..." && git push && git switch <target branch> && git pull --ff-only && git merge --ff-only <task branch> && git push && git branch -d <task branch> && git push <remote> --delete <task branch>
    ```
 
-   `<remote>` is the task branch's configured remote, read with `git config branch.<task branch>.remote` (for example `origin`).
-
-   If `AGENTS.md` requires a pull request command at acceptance, insert it right after the first `git push`, before `git switch <target branch>`.
-
-   If the user accepted without a current PASS, the commit message is `"Accept <task goal in a few words> (override: no current PASS)"`, with the user's stated reason as a second `-m` paragraph if given. On Windows, `&&` needs PowerShell 7 or later, or Git Bash.
-7. If `git merge --ff-only` fails because the target branch has moved, the user merges the target branch into the task branch first (`git switch <task branch>`, then `git merge <target branch>`), reruns the checks, and fast-forwards again. Never rebase. A merge that changes files outside `TASK.md` and `HANDOFF.md` makes the review historical; tell the user, so they can decide whether to review again. Pushing the fast-forwarded default branch also marks an open pull request for the task branch as merged on GitHub.
-8. Report to the user what was staged and the block to run.
+   - `<remote>` is the output of `git config branch.<task branch>.remote`. If it is empty, the branch was never pushed: start with `git push -u <remote> <task branch>`, where `<remote>` is the target branch's remote (for example `origin`).
+   - If `git remote` lists nothing, leave out every `git push` and `git pull`.
+   - If `AGENTS.md` requires a pull request command at acceptance, insert it right after the first push.
+7. If `git merge --ff-only` fails because the target branch moved, the user merges the target into the task branch, reruns the checks, and tries again. Never rebase. If that merge changes other files, the review no longer covers the result: say so.

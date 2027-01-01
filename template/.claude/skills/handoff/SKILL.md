@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Use when ending a session of standard or formal work, before switching tool, agent, or machine, when lightweight work is interrupted with the work unfinished, or when the user asks to update the handoff or to mark the task complete.
+description: Use when unfinished work has to move to another tool or computer, when the user asks to continue, to pick up where an earlier agent left off, or where a task stands, or when the user asks to write or update TASK.md or HANDOFF.md. Ordinary requests do not need it.
 ---
 
 Read and follow `.agents/skills/handoff/SKILL.md`.

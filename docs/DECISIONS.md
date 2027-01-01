@@ -287,3 +287,27 @@ A fact in other words is reported as not in the standard format, also when a per
 ### Supersedes
 
 D-011. Copier is the only runtime dependency again, as in D-002.
+
+## D-013: One source for the OMP files, and removed start-task checks
+
+Date: 2027-01-01
+Status: Accepted
+
+### Context
+
+`/implement` and its reviewer agents existed only in the user's OMP settings, and OMP needs the protocol in a second place (E-029).
+
+### Decision
+
+1. `omp/` holds `/implement` and the two reviewer agents. `uv run python scripts/install_omp.py` copies them to `~/.omp/agent/`, replacing the installed ones. They are not part of the template, so every project uses the same version. The two agents differ only in name, description, and model (tested).
+2. `template/.omp/RULES.md.jinja` includes `template/docs/AGENT_PROTOCOL.md`, as `TASK.md.jinja` does with the neutral file, so the protocol has one source.
+3. `state.py` moves with its skill to `.agents/skills/handoff/scripts/state.py`. `/implement` also finds it at its older place.
+4. The fixtures B12 and B13 and their driver `scripts/start_task_behavior.py` are removed with the `start-task` skill.
+
+### Alternatives considered
+
+A copy of `/implement` in every project: projects would run different versions until each is updated. A short `.omp/RULES.md` that points to the protocol: subagents would have to be told to open a file.
+
+### Supersedes
+
+D-009. In D-002, only the path of the template's `state.py`.

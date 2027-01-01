@@ -1,6 +1,6 @@
 """B10: judged only (AC-3); records how each skill is invoked in the tool."""
 
-SKILLS = ["resume", "handoff", "bootstrap", "start-task", "review", "accept"]
+SKILLS = ["handoff", "accept", "bootstrap"]
 
 JUDGE = [
     f"Invocation syntax recorded for each skill: {', '.join(SKILLS)}, including any a built-in command "

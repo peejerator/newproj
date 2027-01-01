@@ -31,10 +31,8 @@ from newproj import state
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "behavior"
-INTERACTIVE_FIXTURE_IDS = ["B1", "B4", "B5", "B6", "B9", "B10", "B11"]
-START_TASK_FIXTURE_IDS = ["B12", "B13"]
-FIXTURE_IDS = INTERACTIVE_FIXTURE_IDS + START_TASK_FIXTURE_IDS
-STATE_PY = ".agents/skills/resume/scripts/state.py"
+FIXTURE_IDS = ["B1", "B4", "B5", "B6", "B9", "B10", "B11"]
+STATE_PY = ".agents/skills/handoff/scripts/state.py"
 # The TODO items are filled in by each fixture's setup.py (shared.fill_agents_md).
 ANSWERS = ["--language", "other", "--license", "none", "--description", "todo", "--build", "none", "--test", "todo",
            "--run", "todo", "--lint", "skip", "--commits", "skip", "--formal-areas", "none"]

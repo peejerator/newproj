@@ -125,7 +125,7 @@ def test_fresh_project_has_no_fail(project: Path, capfd: pytest.CaptureFixture[s
     assert has(checks, "INFO", "Template update check: arrives with newproj update")
     assert has(checks, "PASS", "Default branch: main")
     assert has(checks, "INFO", "git remote set-head <remote> --auto")
-    assert has(checks, "PASS", "the 6 skills, and their pointers")
+    assert has(checks, "PASS", "the 3 skills, and their pointers")
 
 
 def test_lightweight_change_keeps_no_fail(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
@@ -264,7 +264,7 @@ def test_skill_missing(name: str, project: Path, capfd: pytest.CaptureFixture[st
     (lambda t: re.sub(r"description: .*", "description:", t, count=1), "has no description"),
     (lambda t: t.replace("disable-model-invocation: true\n", ""), "lacks disable-model-invocation: true"),
 ])
-@pytest.mark.parametrize("name", ["review", "start-task"])
+@pytest.mark.parametrize("name", ["accept", "bootstrap"])
 def test_skill_malformed(name: str, edit: object, expected: str, project: Path,
                          capfd: pytest.CaptureFixture[str]) -> None:
     path = project / ".agents" / "skills" / name / "SKILL.md"
@@ -278,9 +278,7 @@ def test_skill_malformed(name: str, edit: object, expected: str, project: Path,
 @pytest.mark.parametrize("path, expected", [
     ("accept/agents/openai.yaml", "accept/agents/openai.yaml is missing"),
     ("handoff/neutral/TASK.md", "handoff/neutral/TASK.md is missing"),
-    ("resume/scripts/state.py", "resume/scripts/state.py is missing"),
-    ("start-task/agents/openai.yaml", "start-task/agents/openai.yaml is missing"),
-    ("start-task/references/interview.md", "start-task/references/interview.md is missing"),
+    ("handoff/scripts/state.py", "handoff/scripts/state.py is missing"),
 ])
 def test_skill_file_missing(path: str, expected: str, project: Path, capfd: pytest.CaptureFixture[str]) -> None:
     (project / ".agents" / "skills" / path).unlink()
@@ -295,7 +293,7 @@ def test_skill_file_missing(path: str, expected: str, project: Path, capfd: pyte
     "policy:\n  other:\n    allow_implicit_invocation: false\n",
     "allow_implicit_invocation: false\n",
 ])
-@pytest.mark.parametrize("name", ["bootstrap", "start-task"])
+@pytest.mark.parametrize("name", ["accept", "bootstrap"])
 def test_openai_yaml_policy(name: str, policy: str, project: Path, capfd: pytest.CaptureFixture[str]) -> None:
     path = project / ".agents" / "skills" / name / "agents" / "openai.yaml"
     path.write_text(policy, encoding="utf-8", newline="\n")
@@ -309,7 +307,7 @@ def test_openai_yaml_policy(name: str, policy: str, project: Path, capfd: pytest
     (lambda t: t.replace("description:", "description: changed"), "frontmatter differs"),
     (lambda t: re.sub(r"\.agents/skills/[^/]+/SKILL\.md", "elsewhere.md", t), "does not point to"),
 ])
-@pytest.mark.parametrize("name", ["handoff", "start-task"])
+@pytest.mark.parametrize("name", ["handoff", "accept"])
 def test_broken_pointer(name: str, edit: object, expected: str, project: Path,
                         capfd: pytest.CaptureFixture[str]) -> None:
     path = project / ".claude" / "skills" / name / "SKILL.md"
@@ -321,6 +319,41 @@ def test_broken_pointer(name: str, edit: object, expected: str, project: Path,
     assert code == 1
     assert has(checks, "FAIL", f"Broken Claude pointer: {name}")
     assert expected in out
+
+
+# E-029: the OMP files, and projects with the older workflow
+
+
+@pytest.mark.parametrize("name", [".omp/RULES.md", ".omp/config.yml"])
+def test_omp_file_missing(name: str, project: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    (project / name).unlink()
+    code, _, checks = run_doctor(project, capfd)
+    assert code == 1
+    assert has(checks, "FAIL", f"{name} is missing")
+
+
+def test_omp_rules_differ(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    with (project / ".omp/RULES.md").open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write("- One more rule.\n")
+    code, _, checks = run_doctor(project, capfd)
+    assert code == 1
+    assert has(checks, "FAIL", ".omp/RULES.md differs from docs/AGENT_PROTOCOL.md")
+
+
+def test_older_workflow_is_one_warning(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    """The layout of v0.1.0 and v0.2.0, whose skill files and pointers were the same."""
+    shutil.rmtree(project / ".omp")
+    for base in [".agents", ".claude"]:
+        for name in ["resume", "start-task", "review"]:
+            path = project / base / "skills" / name / "SKILL.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("older\n", encoding="utf-8", newline="\n")
+    shutil.move(project / ".agents/skills/handoff/scripts", project / ".agents/skills/resume/scripts")
+    (project / "docs/PROMPTS.md").write_text("# Prompts\n", encoding="utf-8", newline="\n")
+    commit_all(project)
+    code, out, checks = run_doctor(project, capfd)
+    assert code == 0, out
+    assert levels(checks, "WARN") == ["The project has the older workflow of newproj v0.1.0 or v0.2.0"]
 
 
 # AC-3: AGENTS.md and CLAUDE.md
@@ -447,6 +480,16 @@ def test_stale_handoff(project: Path, capfd: pytest.CaptureFixture[str]) -> None
     assert has(checks, "WARN", "HANDOFF.md is stale: 1 commit since the last handoff")
 
 
+def test_uncommitted_handoff_is_not_stale(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    # E-029: HANDOFF.md stays uncommitted while the implementation is committed.
+    start_task(project, commit=False)
+    (project / "feature.py").write_text("x = 1\n", encoding="utf-8")
+    git(project, "add", "TASK.md", "feature.py")
+    git(project, "commit", "--quiet", "-m", "Add feature")
+    _, out, checks = run_doctor(project, capfd)
+    assert levels(checks, "WARN") == [], out
+
+
 def test_recovery_signals_only_while_active(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
     _, _, checks = run_doctor(project, capfd)
     assert not has(checks, "INFO", "Recovery signals")
@@ -547,7 +590,7 @@ def test_rebase_in_progress(project: Path, capfd: pytest.CaptureFixture[str]) ->
 
 
 def test_size_budgets(project: Path, capfd: pytest.CaptureFixture[str]) -> None:
-    for name in ["AGENTS.md", "docs/AGENT_PROTOCOL.md"]:
+    for name in ["AGENTS.md", "docs/AGENT_PROTOCOL.md", ".omp/RULES.md"]:
         with (project / name).open("a", encoding="utf-8", newline="\n") as stream:
             stream.write("line\n" * 200)
     code, _, checks = run_doctor(project, capfd)

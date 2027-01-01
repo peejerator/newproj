@@ -236,7 +236,7 @@ def test_created_file_ignored_by_project_is_reported(env: Env, capfd: pytest.Cap
     repo = make_repo(env, {".gitignore": ".claude/\n.env\n.env.*\n!.env.example\ncontext.md\n"})
     code, out, _ = run_adopt(env, repo, capfd)
     assert code == 1
-    assert "ignored by .gitignore" in row(out, ".claude/skills/resume/SKILL.md")
+    assert "ignored by .gitignore" in row(out, ".claude/skills/handoff/SKILL.md")
 
 
 # AC-3: preflight failures write nothing

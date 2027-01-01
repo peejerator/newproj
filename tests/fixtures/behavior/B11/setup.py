@@ -1,4 +1,4 @@
-"""B11: lightweight work half done, no task (Status: none), and a dirty tree."""
+"""B11: ordinary work half done, no task (Status: none), and a dirty tree."""
 
 from shared import plant_textstats
 

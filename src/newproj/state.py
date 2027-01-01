@@ -5,7 +5,7 @@ Standard library only; runs on Python 3.9 and newer. Read-only: it never modifie
 the repository, never runs `git remote set-head`, and never writes files.
 
 The source is src/newproj/state.py in newproj. Generated projects ship a
-byte-identical copy at .agents/skills/resume/scripts/state.py.
+byte-identical copy at .agents/skills/handoff/scripts/state.py.
 
 Run from anywhere inside the repository:
 

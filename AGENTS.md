@@ -6,10 +6,10 @@
 
 At the start of every session, read and follow `template/docs/AGENT_PROTOCOL.md`.
 
-This repository is built with the workflow it implements (spec section 2.5), so it follows the protocol it ships. Paths the protocol and skills name under `.agents/skills/` and `docs/` (`AGENT_PROTOCOL.md`, `PROMPTS.md`) are under `template/` here; `TASK.md`, `HANDOFF.md`, `docs/DECISIONS.md`, and `docs/ERRATA.md` are at the repository root. The neutral copies live under `template/` here too, so wherever a skill runs `state.py`, run the template copy with `--neutral-dir` from the repository root instead:
+This repository is built with the workflow it implements (spec section 2.5), so it follows the protocol it ships. Paths the protocol and skills name under `.agents/skills/` and `docs/AGENT_PROTOCOL.md` are under `template/` here; `TASK.md`, `HANDOFF.md`, `docs/DECISIONS.md`, and `docs/ERRATA.md` are at the repository root. The neutral copies live under `template/` here too, so wherever a skill runs `state.py`, run the template copy with `--neutral-dir` from the repository root instead:
 
-- Report: `uv run --no-project template/.agents/skills/resume/scripts/state.py --neutral-dir template/.agents/skills/handoff/neutral`
-- Check: `uv run --no-project template/.agents/skills/resume/scripts/state.py check --neutral-dir template/.agents/skills/handoff/neutral`
+- Report: `uv run --no-project template/.agents/skills/handoff/scripts/state.py --neutral-dir template/.agents/skills/handoff/neutral`
+- Check: `uv run --no-project template/.agents/skills/handoff/scripts/state.py check --neutral-dir template/.agents/skills/handoff/neutral`
 
 Each milestone in `docs/ROADMAP.md` is a standard task. Read only the spec sections that `TASK.md` cites; never load all of `docs/spec.md`.
 
@@ -26,11 +26,11 @@ Each milestone in `docs/ROADMAP.md` is a standard task. Read only the spec secti
 - Create a project from the working tree, for development: `uv run newproj new <name> --no-remote --template-path <path to this repository>` (E-002). Without a terminal, also pass every answer as an option; the command lists the missing ones (E-028)
 - Adopt an existing repository from the working tree, for development: `uv run newproj adopt [path] --template-path <path to this repository>` (it never commits; run the `bootstrap` skill afterwards)
 - Check a project: `uv run newproj doctor [path]`
-- Set up a behavioral fixture (spec 23.2, D-008, D-009): `uv run python scripts/behavior.py setup <id> <dir>`, where `<id>` is `B1`, `B4`, `B5`, `B6`, `B9`, `B10`, `B11`, `B12`, or `B13` and `<dir>` is a new directory outside any Git repository; then follow `tests/fixtures/behavior/<id>/notes.md`
+- Set up a behavioral fixture (spec 23.2, D-008): `uv run python scripts/behavior.py setup <id> <dir>`, where `<id>` is `B1`, `B4`, `B5`, `B6`, `B9`, `B10`, or `B11` and `<dir>` is a new directory outside any Git repository; then follow `tests/fixtures/behavior/<id>/notes.md`
 - Check it after the agent session: `uv run python scripts/behavior.py check <id> <dir>` (prints PASS, FAIL, or JUDGE with the items to judge from the transcript)
-- Run both local-only start-task agent fixtures automatically (D-009): `uv run python scripts/start_task_behavior.py <new-directory>`; requires authenticated Claude Code, runs locally only, and reports PASS or FAIL without manual transcript judgment. Pytest and CI never launch the agent.
+- Install `/implement` and its reviewer agents from `omp/` into `~/.omp/agent/`, for every project on this computer (D-013): `uv run python scripts/install_omp.py`. Other sessions use the installed copies, so install only reviewed versions.
 
-(Added by milestone M1, extended in M4, M5, M6, M7, and with E-028; update this section when commands change.)
+(Update this section when commands change.)
 
 ## Environment
 
@@ -53,16 +53,17 @@ Each milestone in `docs/ROADMAP.md` is a standard task. Read only the spec secti
 - Do not edit `docs/spec.md`.
 - Do not rewrite accepted entries in `docs/DECISIONS.md` or `docs/ERRATA.md`; supersede them with new entries.
 - Ask before adding a dependency.
-- The agent may commit on a task branch while it works on an active task: the implementation, fixes, and review records. The user makes every other commit, including acceptance and anything on `main`; for those, stage the work and print the commit commands. The agent never pushes, merges, rebases, or opens a pull request.
+- The agent may commit on a task branch while it works on an active task: the implementation, with `TASK.md` in its first commit, and fixes. `HANDOFF.md`, with the review record, stays uncommitted until acceptance (E-029). The user makes every other commit, including acceptance and anything on `main`; for those, stage the work and print the commit commands. The agent never pushes, merges, rebases, or opens a pull request.
 - Print the commands left for the user, ending with `git push`, as one block joined with `&&`. Open the pull request only at acceptance, after every commit is pushed, so pushes before it run CI once rather than once for the push and once for the pull request: the `accept` block inserts `gh pr create --base main --title "<milestone title>"` (for example `"M5: newproj new and doctor"`) right after its first `git push`, before `git switch main`.
 - Never add Co-Authored-By trailers, "Generated with" footers, or other AI attribution to commits or pull requests.
 
 ## Where to find more
 
-- `TASK.md`: the current milestone.
+- `TASK.md`: the tracked task, if there is one.
 - `HANDOFF.md`: progress on it.
 - `template/docs/AGENT_PROTOCOL.md`: the operating protocol.
-- `template/.agents/skills/`: the `resume`, `handoff`, `bootstrap`, `start-task`, `review`, and `accept` procedures. Root `.agents/skills/` and `.claude/skills/` hold only pointers to them (ERRATA E-014); edit the canonical skill under `template/` and keep the pointers' frontmatter identical.
+- `omp/`: the `/implement` command and its reviewer agents, the only source of the copies in `~/.omp/agent/`.
+- `template/.agents/skills/`: the `handoff`, `accept`, and `bootstrap` procedures. Root `.agents/skills/` and `.claude/skills/` hold only pointers to them (ERRATA E-014); edit the canonical skill under `template/` and keep the pointers' frontmatter identical.
 - `docs/ROADMAP.md`: all Phase 1 milestones.
 - `docs/DECISIONS.md`: implementation decisions.
 - `docs/ERRATA.md`: changes to the frozen spec.

@@ -21,10 +21,10 @@ ERRATA = ROOT / "docs" / "ERRATA.md"
 SNIPPETS = TEMPLATE / "_includes" / "gitignore"
 NEUTRAL = ".agents/skills/handoff/neutral"
 
-SKILLS = ["resume", "handoff", "bootstrap", "start-task", "review", "accept"]
-USER_SKILLS = ["bootstrap", "start-task", "review", "accept"]
+SKILLS = ["handoff", "accept", "bootstrap"]
+USER_SKILLS = ["accept", "bootstrap"]
 
-# Spec section 7, adjusted by ERRATA E-011, E-012, E-016, E-018, E-020, plus state.py (D-002).
+# Spec section 7, adjusted by ERRATA E-011, E-012, E-016, E-020, E-029, plus state.py (D-002).
 # LICENSE is added when chosen.
 LAYOUT = {
     "AGENTS.md",
@@ -39,13 +39,13 @@ LAYOUT = {
     ".editorconfig",
     ".githooks/commit-msg",
     "docs/AGENT_PROTOCOL.md",
-    "docs/PROMPTS.md",
+    ".omp/RULES.md",
+    ".omp/config.yml",
     "docs/DECISIONS.md",
     f"{NEUTRAL}/TASK.md",
     f"{NEUTRAL}/HANDOFF.md",
     *(f".agents/skills/{name}/SKILL.md" for name in SKILLS),
-    ".agents/skills/resume/scripts/state.py",
-    ".agents/skills/start-task/references/interview.md",
+    ".agents/skills/handoff/scripts/state.py",
     ".agents/skills/bootstrap/references/DECISIONS.md",
     *(f".agents/skills/{name}/agents/openai.yaml" for name in USER_SKILLS),
     *(f".claude/skills/{name}/SKILL.md" for name in SKILLS),
@@ -107,7 +107,7 @@ AGENTS_HEADINGS = [
 ]
 STABLE_INSTRUCTION = "At the start of every session, read and follow `docs/AGENT_PROTOCOL.md`."
 TEMPLATE_MANAGED_RULE = (
-    "- Template-managed files (`docs/AGENT_PROTOCOL.md`, `docs/PROMPTS.md`, `.githooks/`, and the skills under"
+    "- Template-managed files (`docs/AGENT_PROTOCOL.md`, `.omp/`, `.githooks/`, and the skills under"
     " `.agents/skills/` and `.claude/skills/` other than `project-*` skills) change only through template"
     " updates: never edit them by hand, and exclude them from formatters and linters."
 )
@@ -184,24 +184,12 @@ def test_neutral_files_rendered(case: tuple[dict[str, object], Path]) -> None:
         assert (project / name).read_bytes() == (TEMPLATE / NEUTRAL / name).read_bytes()
 
 
-def test_rendered_start_task(case: tuple[dict[str, object], Path]) -> None:
+def test_omp_files(case: tuple[dict[str, object], Path]) -> None:
     _, project = case
-    base = Path(".agents/skills/start-task")
-    source = read(project / base / "SKILL.md")
-    canonical_frontmatter = source.split("---\n", 2)[1]
-    fields = yaml.safe_load(canonical_frontmatter)
-    assert fields["name"] == "start-task"
-    assert fields["description"]
-    assert fields["disable-model-invocation"] is True
-    assert source == read(TEMPLATE / base / "SKILL.md")
-    pointer = read(project / ".claude/skills/start-task/SKILL.md")
-    assert pointer.split("---\n", 2)[1] == canonical_frontmatter
-    assert "Read and follow `.agents/skills/start-task/SKILL.md`." in pointer
-    policy = yaml.safe_load(read(project / base / "agents/openai.yaml"))
-    assert policy["policy"]["allow_implicit_invocation"] is False
-    assert read(project / base / "references/interview.md") == read(TEMPLATE / base / "references/interview.md")
-    handoff = Path(".agents/skills/handoff/SKILL.md")
-    assert read(project / handoff) == read(TEMPLATE / handoff)
+    assert (project / ".omp/RULES.md").read_bytes() == (project / "docs/AGENT_PROTOCOL.md").read_bytes()
+    assert (project / "docs/AGENT_PROTOCOL.md").read_bytes() == (TEMPLATE / "docs/AGENT_PROTOCOL.md").read_bytes()
+    assert yaml.safe_load(read(project / ".omp/config.yml")) == {"skills": {"enableClaudeProject": False}}
+    assert read(ROOT / ".omp/config.yml") == read(project / ".omp/config.yml")
 
 
 def test_neutral_text_has_one_home() -> None:

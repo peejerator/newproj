@@ -359,7 +359,7 @@ def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks
         print(f"{row.path.ljust(width)}{row.result}")
     if adoption.template_created:
         print(f"{'(template)'.ljust(width)}created {adoption.template_created} template-owned files "
-              "(protocol, prompts, skills, hooks, answers file)")
+              "(protocol, skills, OMP settings, hooks, answers file)")
     reviews = sum(row.review for row in adoption.rows)
     for line in adoption.details:
         print(f"\n{line}" if not line.startswith("    ") else line)
@@ -378,9 +378,9 @@ def report(adoption: Plan, notes: list[str], default: state.DefaultBranch, hooks
         print(f"\nProject facts not in the standard format (shown in parentheses):{listed(to_fill)}")
         print("\nHave the agent that runs the bootstrap skill add or rewrite these lines.")
     print("\nNext steps (newproj adopt did not stage or commit anything):")
-    steps = ["Run the bootstrap skill before continuing: /bootstrap in Claude Code, $bootstrap in Codex. "
-             "It reconciles AGENTS.md, CLAUDE.md, TASK.md, and HANDOFF.md with this project and works through "
-             "any items marked for review."]
+    steps = ["Run the bootstrap skill before continuing: /skill:bootstrap in OMP, /bootstrap in Claude Code, "
+             "$bootstrap in Codex. It reconciles AGENTS.md, CLAUDE.md, TASK.md, and HANDOFF.md with this project and "
+             "works through any items marked for review."]
     if hooks != HOOKS_PATH:
         current = f" (currently {hooks})" if hooks else ""
         steps.append(f"Enable the commit-msg hook{current}: git config core.hooksPath {HOOKS_PATH}")

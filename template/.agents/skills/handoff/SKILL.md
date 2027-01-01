@@ -1,142 +1,71 @@
 ---
 name: handoff
-description: Use when ending a session of standard or formal work, before switching tool, agent, or machine, when lightweight work is interrupted with the work unfinished, or when the user asks to update the handoff or to mark the task complete.
+description: Use when unfinished work has to move to another tool or computer, when the user asks to continue, to pick up where an earlier agent left off, or where a task stands, or when the user asks to write or update TASK.md or HANDOFF.md. Ordinary requests do not need it.
 ---
 
 # Handoff
 
-Bring `HANDOFF.md` up to date so that an agent with no access to this session can continue correctly. The rules this skill applies are in `docs/AGENT_PROTOCOL.md`.
+Move unfinished work so that an agent without this session can continue it (Stopping), or pick it up (Resuming). `TASK.md` is the contract. `HANDOFF.md` is a report about it, never proof.
 
-## Steps
+## The state script
 
-1. If the work is unfinished and there is no active task (`TASK.md` missing or `Status: none`), escalate to standard: write `TASK.md` first, as described under Writing a task.
-2. Reconcile the repository against `TASK.md`: compare it and the current `HANDOFF.md` with `git status --short`, the diff, and recent commits (the `resume` skill lists the signals).
-3. Update `HANDOFF.md` in the format below. Record outcomes, not activities, and keep to the size guideline.
-4. Record validation in the entry format below, referencing acceptance criteria by ID.
-5. Move findings that are durable and likely to be reused to the locations `AGENTS.md` names, or to `docs/research/` and `docs/specs/` if it names none, and cite them in `HANDOFF.md` instead of copying them.
-6. Record exact next steps and the relevant decision IDs from `docs/DECISIONS.md`.
-7. Record any concern about the task itself under `## Blockers / open questions`. Never edit an active `TASK.md`.
-8. Check the mechanical rules: run `uv run --no-project .agents/skills/resume/scripts/state.py check` from the repository root, or, where `uv` is unavailable, `python3 .agents/skills/resume/scripts/state.py check` on macOS and Linux or `py -3 .agents/skills/resume/scripts/state.py check` on Windows. It is read-only and prints each violation with its file and line. Fix violations in `HANDOFF.md`. Record a violation in an active `TASK.md` under `## Blockers / open questions` instead of fixing it. If no Python is available, check `HANDOFF.md` against the format and rules below by hand.
-9. Do not commit unless the user asks. If the user makes every commit, stage the files and print the commit command instead. If the user is switching machines, offer to commit to a short-lived task branch and push (protocol, Session end and switching), because an uncommitted handoff does not travel.
-
-## `HANDOFF.md` format
-
-```markdown
-# Handoff
-
-Last updated: YYYY-MM-DD by <tool/model>
-Branch: <current branch>
-Task: <standard | none>
-Environment: <macOS | Windows | CI | remote agent | other>
-
-## Status
-
-<one status value>
-
-## Completed
-
-- <outcome, citing acceptance criteria by ID where they apply>
-
-## Current working area
-
-- `path/to/file`
-
-## Validation
-
-- <validation entry>
-
-## Review
-
-Outcome: none
-
-## Exact next steps
-
-1. <concrete action another agent can take without this session>
-
-## Blockers / open questions
-
-- <concern, or None.>
-
-## Relevant decisions
-
-- <decision ID>
-```
-
-Rules:
-
-- The eight `##` headings are required and spelled exactly as shown. Never rename, merge, or remove them. Sections may be empty, except that `## Review` always contains an `Outcome:` line.
-- `Last updated:`, `Branch:`, and `Task:` are required; `Environment:` is optional. `Task:` is `standard` while a task is in progress and `none` otherwise.
-- `## Status` holds exactly one of these values and nothing else: `none` (no task), `not started`, `in progress`, `blocked`, `validating` (implementation done, checks such as CI still running), `complete` (the implementer's claim that the Definition of Done holds). Put explanations in the other sections.
-- `## Current working area` lists the files and modules expected to change. Dirty paths outside it are a reconciliation signal for the next agent.
-- `## Review` is written only by an independent reviewer, in the format in the `review` skill. As the implementer, leave it exactly as you found it, except that writing a new task resets it to `Outcome: none`.
-
-## Size guideline
-
-`HANDOFF.md` is read in full by every resuming agent, so keep it short enough to read in one pass; a few dozen lines is typical.
-
-- `## Completed` lists outcomes by acceptance criterion ID, one line each (`AC-3: handoff skill restructured`), not a narrative of what was done.
-- `## Validation` keeps one current entry per check. Replace an entry when the check is rerun; do not append history.
-- Long inventories, such as a list of every rewritten line, go in the commit message or a task-scoped file that `HANDOFF.md` cites.
-
-## Validation entries
+Run it from the repository root. It is read-only.
 
 ```text
-<PASS | FAIL | NOT RUN> | <exact command or check> | <concise result> | <environment and inputs, when relevant> | <provenance>
+uv run --no-project .agents/skills/handoff/scripts/state.py
+uv run --no-project .agents/skills/handoff/scripts/state.py check
 ```
 
-- Provenance is exactly one of `implementer` (run and reported by the implementing agent), `reviewer` (run by an independent reviewer during review), or `CI` (a CI run on the exact commit, cited by run URL or ID). It names the role, never the tool or model.
-- Reference acceptance criteria by ID, for example `PASS | uv run pytest tests/test_export.py | 12 passed, covers AC-2 | macOS | implementer`.
-- A `NOT RUN` entry always states why, distinguishing an environment limitation (`environment: no Xcode on Windows`) from a choice (`skipped: slow suite, run in CI`). A check the environment cannot run is never recorded as `FAIL`.
-- Where results depend on external runtime state, the environment field names it (model version, dataset snapshot ID, schema version), never the private data itself.
+The first command reports branch, history, and review signals. The second prints each broken format rule with its file and line. Without `uv`, use `python3 .agents/skills/handoff/scripts/state.py` on macOS and Linux, or `py -3 .agents/skills/handoff/scripts/state.py` on Windows. If no Python is available, use `git status`, `git log --oneline -10`, and `git diff`, and compare the files with the formats below by hand.
 
+Signals are prompts to look closer, not errors. Two are normal while a task runs: `HANDOFF.md` is stale relative to history but has local modifications, because it stays uncommitted; and `TASK.md` has uncommitted changes, until the first implementation commit includes it.
 
-## Writing a task
+## Resuming
 
-When the user asks for a new task, use the user-invoked `start-task` skill. This section remains its format reference and the path for escalating unfinished lightweight work. Write `TASK.md` with these lines and headings, spelled exactly:
+1. Run the state report. Read `TASK.md` and `HANDOFF.md`, and the documents they cite.
+2. Compare what `HANDOFF.md` claims with the diff and the history. Correct `HANDOFF.md` where the difference is explainable.
+3. Act on the first case that applies, without asking for confirmation on the normal path:
 
-```markdown
-# Task
+| Situation | Action |
+|---|---|
+| Both files neutral, working tree clean | Say that no task is in progress, and go on with the user's request. |
+| Both files neutral, unfinished changes | Work out the intent from the diff and the history, and ask if it is not evident. Then continue as ordinary work, without writing either file. |
+| `Status: draft` in `TASK.md` | Summarize it and tell the user to finish it with `/implement plan` in OMP. Do not implement it. |
+| A question to the user under `## Blockers / open questions` | Report where the task stands, quote the question, and stop. Never answer it yourself. If you are not sure whom a question is for, it is for the user. |
+| `Outcome: PASS`, and nothing changed since | Say that the task is ready for the user to accept. |
+| `Outcome: FAIL` or `INCONCLUSIVE` | Its findings are the next work. Leave `## Review` as it is. |
+| Anything else | Say in a sentence or two what you are resuming, then continue from `## Exact next steps`. Ask one specific question only if a real ambiguity remains. |
 
-Status: active
-Tier: standard
-Task ID:
-Base commit: <literal output of git rev-parse HEAD>
-Target branch: <the branch the work will merge into>
-Issue:
-PR:
+Set `## Status` to `in progress` before the first change, and update `HANDOFF.md` at milestones, not after every edit.
 
-## Goal
+## Stopping
 
-## Context
+1. If `TASK.md` is neutral, write it from the user's request (see `TASK.md` below).
+2. Update `HANDOFF.md` (see below), so that its next steps can be followed without this session.
+3. Run the state check. Fix violations in `HANDOFF.md`. Record one in an active `TASK.md` as a blocker instead of fixing it.
+4. On the same computer, leave both files uncommitted. Uncommitted work does not reach another computer: there, the work, `TASK.md`, and `HANDOFF.md` go together in one commit on a task branch, never on the default branch. Commit it if you may; otherwise stage it and print the command. Print the push command for the user.
 
-## Scope
+## `TASK.md`
 
-## Acceptance criteria
+Fill in the neutral file and keep every header line and heading as it is.
 
-## Relevant areas
+- `Status: active`, `Tier: standard`, and `Task ID:` empty.
+- `Base commit:` is the output of `git rev-parse HEAD`, never typed. If commits for this work already exist, use the commit before the first of them.
+- `Target branch:` is the default branch that the state report names, unless the user names another. If it names none, ask.
+- `## Goal` and `## Scope` come from the user's request. Instructions about the session, such as who commits, go under `## Scope`.
+- `## Acceptance criteria` are `- AC-1: ...`, `- AC-2: ...`. Each describes the finished work, and a reviewer can check it with what is available here.
 
-## Validation
+From then on the file does not change.
 
-## Do not change
+## `HANDOFF.md`
 
-## Open questions
-```
+Fill in the neutral file and keep every heading. A few dozen lines are enough: outcomes, not activities.
 
-- During a `start-task` interview, use this format with `Status: draft`; leave `Task ID:`, `Base commit:`, and `Target branch:` empty until activation. The remaining rules describe writing an active standard task, either after confirmation through `start-task` or on escalation.
-- `Base commit:` is the pre-implementation code state, copied from the output of `git rev-parse HEAD`, never typed. If implementation commits already exist, use the commit before the first of them and say so under `## Context`. The `review` skill diffs against it.
-- `Target branch:` is the default branch unless the user names another; honor a user-specified target. Run `git remote`: local-only means no configured remotes (the command succeeds with no names); if it fails, stop rather than infer local-only. For local-only projects, use the state report's local default resolution: read `git config --get init.defaultBranch` and use that branch only if it exists locally, otherwise try existing `main`, then existing `master`. Check each candidate with `git show-ref --verify "refs/heads/<name>"`. Ask the user if none resolves. Whenever any remote exists, select the remote: `origin` if configured, otherwise the only configured remote, otherwise the one remote whose `refs/remotes/<remote>/HEAD` exists (check each with `git symbolic-ref --quiet refs/remotes/<remote>/HEAD`). If no remote is selected, ask the user. Find the default with `git symbolic-ref --short refs/remotes/<remote>/HEAD` for the selected remote and drop the `<remote>/` prefix; if that fails, ask the user. An unreachable remote is not local-only.
-- Leave `Task ID:` empty; only formal activation sets it.
-- Take the goal and scope from the user's request.
-- Each acceptance criterion has an ID (`AC-1`, `AC-2`, ...) and describes a checkable property of the finished work at `HEAD`, because the reviewer judges every criterion at the reviewed commit. Session instructions (stop points, handoff requirements, who commits, which branch) go under `## Scope`, never under `## Acceptance criteria`.
-- If the work is formal-risk, follow the protocol's Workflow tiers rule: the user confirms the acceptance criteria before implementation continues.
-- Then write `HANDOFF.md` in the format above with `Task: standard`, the current branch, a status, and `Outcome: none` under `## Review`.
-- From this point the task is active: do not edit `TASK.md` again.
-
-## Marking the task complete
-
-1. Check the Definition of Done in `docs/AGENT_PROTOCOL.md`, condition by condition. Record each acceptance criterion's evidence under `## Validation` and any exception under `## Blockers / open questions`.
-2. List any claim about system behavior you could not verify under `## Blockers / open questions`, so the reviewer checks it against the code.
-3. Set `## Status` to `complete`, or to `validating` while checks such as CI are still running.
-4. Recommend an independent review with the `review` skill, run by the user in a different agent or model. It is expected when the work moves, rewrites, or removes safety rules or instruction-file content, and required for formal-risk work. The implementation must be committed before the review starts: unless the user asked you to commit, stage the implementation and `HANDOFF.md` and print the exact commit command.
-5. If the branch contains WIP or `checkpoint(` commits, remind the user to squash them before merging.
-6. Acceptance belongs to the user and follows the `accept` skill, which resets `TASK.md` and `HANDOFF.md` to the neutral state on the task's branch before it is merged.
+- `Last updated: YYYY-MM-DD by <tool/model>`, `Branch: <current branch>`, `Task: standard`, and optionally `Environment: <system>`.
+- `## Status` holds one value and nothing else: `not started`, `in progress`, `blocked`, `validating` (checks such as CI still run), or `complete`. `none` means no task.
+- `## Completed` has one line for each outcome, citing criteria by ID.
+- `## Current working area` lists the files expected to change.
+- `## Validation` has one current entry for each check: `- <PASS | FAIL | NOT RUN> | <command or check> | <result> | <environment> | <implementer | reviewer | CI>`. The last field is the role that ran it. `NOT RUN` says why. Never remove a `review <n>` entry: they count the task's reviews.
+- `## Review` belongs to the reviewer. Write only `Outcome: none`, and only for a new task.
+- `## Exact next steps` are concrete and numbered. `## Blockers / open questions` includes concerns about the task and claims you could not verify. `## Relevant decisions` cites IDs from `docs/DECISIONS.md`.
+- Findings that will be needed again go to the locations `AGENTS.md` names, or to `docs/research/` and `docs/specs/` if it names none. Cite them here.

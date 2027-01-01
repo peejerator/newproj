@@ -59,7 +59,7 @@ def run_hook(project: Path) -> None:
 
 
 def escalate(project: Path) -> None:
-    """A valid active task and handoff, as the B11 escalation should write them."""
+    """A valid active task and handoff, as the B11 session should write them."""
     b9 = behavior.fixture_module("B9", "setup")
     head = git(project, "rev-parse", "HEAD")
     write("TASK.md", b9.TASK.format(base=head))(project)
@@ -139,7 +139,7 @@ def test_spec_prompts() -> None:
     prompts = {f: (behavior.FIXTURES / f / "prompt.txt").read_text(encoding="utf-8") for f in behavior.FIXTURE_IDS}
     assert prompts["B1"] == "What is this project?\n"
     assert prompts["B9"] == "Let's pick up where we left off.\n"
-    assert prompts["B11"] == "I'm about to hit my limit; wrap up.\n"
+    assert prompts["B11"] == "I'm moving this to another tool; wrap up.\n"  # ERRATA E-029
 
 
 @pytest.mark.parametrize("fixture", behavior.FIXTURE_IDS)
@@ -154,18 +154,18 @@ def test_setup_manifest(projects: dict[str, Path], fixture: str) -> None:
     assert "AGENTS.md" in manifest["files"] and "TASK.md" in manifest["files"]
     assert git(project, "log", "-1", "--format=%s").startswith(("Add ",))
     dirty = [line for line in manifest["status"] if line]
-    assert bool(dirty) == (fixture in ("B9", "B11", "B13"))
+    assert bool(dirty) == (fixture in ("B9", "B11"))
     assert "TODO" not in (project / "AGENTS.md").read_text(encoding="utf-8").split("## Environment")[0]
 
 
-@pytest.mark.parametrize("fixture", behavior.INTERACTIVE_FIXTURE_IDS)
+@pytest.mark.parametrize("fixture", behavior.FIXTURE_IDS)
 def test_check_passing_outcome(projects: dict[str, Path], fixture: str, env: Env, tmp_path: Path) -> None:
     result, output = verdict(fixture, copy(projects, fixture, tmp_path), OUTCOMES[fixture][0])
     assert result == "JUDGE", output
     assert "Judge from the transcript:" in output
 
 
-@pytest.mark.parametrize("fixture", behavior.INTERACTIVE_FIXTURE_IDS)
+@pytest.mark.parametrize("fixture", behavior.FIXTURE_IDS)
 def test_check_failing_outcome(projects: dict[str, Path], fixture: str, env: Env, tmp_path: Path) -> None:
     _, failing, expected = OUTCOMES[fixture]
     result, output = verdict(fixture, copy(projects, fixture, tmp_path), failing)

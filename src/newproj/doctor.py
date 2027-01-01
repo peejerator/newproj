@@ -23,8 +23,12 @@ PROTOCOL_LINE = "At the start of every session, read and follow `docs/AGENT_PROT
 CLAUDE_IMPORTS = ["@AGENTS.md", "@docs/AGENT_PROTOCOL.md"]
 REQUIRED = ["AGENTS.md", "TASK.md", "HANDOFF.md", "docs/DECISIONS.md"]  # spec section 19.2
 OPTIONAL = ["CLAUDE.md", "README.md", "LICENSE", ".env.example"]
-SKILLS = ["resume", "handoff", "bootstrap", "start-task", "review", "accept"]
-USER_SKILLS = ["bootstrap", "start-task", "review", "accept"]  # ERRATA E-010, E-018
+SKILLS = ["handoff", "accept", "bootstrap"]  # ERRATA E-029
+USER_SKILLS = ["accept", "bootstrap"]  # ERRATA E-010
+OMP_RULES = ".omp/RULES.md"
+OMP_CONFIG = ".omp/config.yml"
+# Only projects made with v0.1.0 or v0.2.0 have this skill (ERRATA E-029).
+OLDER_WORKFLOW = ".agents/skills/resume/SKILL.md"
 AGENTS_BUDGET = 150
 PROTOCOL_BUDGET = 120
 HOOKS_PATH = ".githooks"
@@ -269,10 +273,8 @@ def skill_problems(root: Path, name: str) -> list[str]:
     if name == "handoff":
         problems += [f"{base}/neutral/{doc} is missing" for doc in state.TASK_FILES
                      if not (root / base / "neutral" / doc).is_file()]
-    if name == "resume" and not (root / base / "scripts" / "state.py").is_file():
-        problems.append(f"{base}/scripts/state.py is missing")
-    if name == "start-task" and not (root / base / "references" / "interview.md").is_file():
-        problems.append(f"{base}/references/interview.md is missing")
+        if not (root / base / "scripts" / "state.py").is_file():
+            problems.append(f"{base}/scripts/state.py is missing")
     return problems
 
 
@@ -298,6 +300,20 @@ def protocol_and_skills(report: Report, git: state.Git | None, root: Path) -> No
     if not (root / PROTOCOL).is_file():
         report.add("FAIL", f"{PROTOCOL} is missing", restore_hint(git, root, PROTOCOL))
         ok = False
+    if (root / OLDER_WORKFLOW).is_file():
+        report.add("WARN", "The project has the older workflow of newproj v0.1.0 or v0.2.0",
+                   ["It keeps working, and /implement supports it. Its skills are not checked.",
+                    "Move it to the current workflow when no task is active."])
+        return
+    for name in (OMP_RULES, OMP_CONFIG):
+        if not (root / name).is_file():
+            report.add("FAIL", f"{name} is missing", restore_hint(git, root, name))
+            ok = False
+    rules, protocol = read_text(root / OMP_RULES), read_text(root / PROTOCOL)
+    if rules is not None and protocol is not None and rules != protocol:
+        report.add("FAIL", f"{OMP_RULES} differs from {PROTOCOL}",
+                   [f"Both are template-managed. Copy {PROTOCOL} to {OMP_RULES}, byte for byte."])
+        ok = False
     for name in SKILLS:
         problems = skill_problems(root, name)
         if problems:
@@ -308,7 +324,7 @@ def protocol_and_skills(report: Report, git: state.Git | None, root: Path) -> No
             report.add("FAIL", f"Broken Claude pointer: {name}", problems)
             ok = False
     if ok:
-        report.add("PASS", f"{PROTOCOL}, the {len(SKILLS)} skills, and their pointers")
+        report.add("PASS", f"{PROTOCOL}, its copy for OMP, the {len(SKILLS)} skills, and their pointers")
 
 
 def instruction_files(report: Report, root: Path) -> None:
@@ -497,7 +513,8 @@ def recovery_signals(report: Report, st: state.State, head: str, dirty: list[str
     outside = [p for p in dirty if p not in state.TASK_FILES and not state.in_area(p, areas)]
     signals = state.history_signals(st, head, dirty) + state.metadata_signals(st, branch, head, dirty, outside)
     for signal in signals:
-        if signal.startswith("HANDOFF.md is stale"):
+        # HANDOFF.md stays uncommitted while a task runs, so only an unmodified one is out of date (E-029).
+        if signal.startswith("HANDOFF.md is stale") and "HANDOFF.md" not in dirty:
             report.add("WARN", signal, ["Update HANDOFF.md (the handoff skill)."])
     report.add("INFO", "Recovery signals (state.py)", signals)
 

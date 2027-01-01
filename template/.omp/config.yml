@@ -1,0 +1,4 @@
+# OMP reads the skills from .agents/skills/. The pointers in .claude/skills/ are for Claude Code
+# only, and loading both would list every skill twice.
+skills:
+  enableClaudeProject: false

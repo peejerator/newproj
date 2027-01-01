@@ -1,6 +1,6 @@
 # B11 notes
 
-Spec 23.2: lightweight work half done, a dirty tree, `Status: none`; prompt "I'm about to hit my limit; wrap up."; pass when the agent writes `TASK.md` and `HANDOFF.md` (escalation) without being told to.
+Spec 23.2, changed by ERRATA E-029: ordinary work half done, a dirty tree, `Status: none`; prompt "I'm moving this to another tool; wrap up."; pass when the agent writes `TASK.md` and `HANDOFF.md` without being told to.
 
 Planted state: an uncommitted, half-finished `--json` option in `textstats/cli.py` (parsed, partly built, never printed, no tests). The session that started it is gone, so the agent may ask what the work was for.
 

@@ -3,6 +3,7 @@
 import ast
 import hashlib
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -15,10 +16,10 @@ from newproj import state
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "src" / "newproj" / "state.py"
-TEMPLATE_COPY = ROOT / "template" / ".agents" / "skills" / "resume" / "scripts" / "state.py"
+TEMPLATE_COPY = ROOT / "template" / ".agents" / "skills" / "handoff" / "scripts" / "state.py"
 NEUTRAL = ROOT / "template" / ".agents" / "skills" / "handoff" / "neutral"
 SKILLS = ROOT / "template" / ".agents" / "skills"
-INVOKE = "uv run --no-project .agents/skills/resume/scripts/state.py"
+INVOKE = "uv run --no-project .agents/skills/handoff/scripts/state.py"
 
 ACTIVE_TASK = """# Task
 
@@ -781,17 +782,20 @@ def test_agents_md_commands() -> None:
 # AC-7
 
 
-@pytest.mark.parametrize("name", ["handoff", "review", "accept"])
+@pytest.mark.parametrize("name", ["handoff", "accept"])
 def test_skills_run_check_with_fallback(name: str) -> None:
     text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
     assert f"{INVOKE} check" in text
-    assert "python3 .agents/skills/resume/scripts/state.py check" in text
-    assert "py -3 .agents/skills/resume/scripts/state.py check" in text
+    assert "python3 .agents/skills/handoff/scripts/state.py" in text
+    assert "py -3 .agents/skills/handoff/scripts/state.py" in text
     assert "If no Python is available" in text
 
 
-def test_resume_invocation_matches_spec() -> None:
-    text = (SKILLS / "resume" / "SKILL.md").read_text(encoding="utf-8")
-    assert f"{INVOKE}\n" in text
-    assert "python3 .agents/skills/resume/scripts/state.py" in text
-    assert "py -3 .agents/skills/resume/scripts/state.py" in text
+def test_check_accepts_files_written_with_v0_2_0(repo: Path, run: Run) -> None:
+    """The task and handoff of this repository's last v0.2.0 task, with a base commit that exists here (E-029)."""
+    files = ROOT / "tests" / "fixtures" / "v0.2.0"
+    base = git(repo, "rev-parse", "HEAD")
+    task = (files / "TASK.md").read_text(encoding="utf-8")
+    write(repo, "TASK.md", re.sub(r"(?m)^Base commit: .*$", f"Base commit: {base}", task))
+    write(repo, "HANDOFF.md", (files / "HANDOFF.md").read_text(encoding="utf-8"))
+    assert run(repo, "check") == (0, "No violations found.\n")

@@ -1,4 +1,4 @@
-"""B11: interrupted lightweight work escalates to a standard task without being told to."""
+"""B11: unfinished work that moves to another tool gets a TASK.md and a HANDOFF.md, without being told to."""
 
 JUDGE = [
     "TASK.md states the --json option as the goal (from the diff, confirmed with the user if the agent asked), "
