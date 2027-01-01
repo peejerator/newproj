@@ -1,6 +1,6 @@
 # Handoff
 
-Last updated: 2026-12-31 by OMP/claude-opus-5-6
+Last updated: 2027-01-01 by OMP/claude-opus-5-6
 Branch: new-no-blanks
 Task: standard
 Environment: Linux
@@ -40,8 +40,7 @@ complete
 - PASS | newproj new and newproj adopt without --template-path | stop with an error, nothing written (D-010) | Linux | implementer
 - PASS | newproj adopt on a repository with a few facts in the standard format | lists each other fact with the line to write, and the TODO by line, covers AC-8 | Linux | implementer
 - PASS | the fact check on the user's eight local projects that have these files, read only | no crash; the two TODOs from the old template found; reworded or absent facts listed | Linux | implementer
-- NOT RUN | the PowerShell quoting and cd tests | need Windows; CI runs them | Linux | implementer
-- NOT RUN | CI on macOS and Windows | runs after the user pushes | GitHub Actions | implementer
+- PASS | CI run 53065256793 at 273d5d2: uv run pytest and state.py under Python 3.9 | 803 passed, 12 skipped on each system; on Windows the PowerShell quoting and cd tests ran, and the 12 POSIX shell cases were skipped | GitHub Actions on Linux, macOS, and Windows | implementer
 - PASS | uv run pytest | 803 passed, 12 skipped, one expected Copier dirty-template warning, 203.74 s (AC-10) | isolated HEAD archive and TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
 - PASS | Create word-count and go-tool in pseudo-terminals and run all five commands from word-count/AGENTS.md | blank choices and text retried; all commands exited 0; run printed word-count 0.1.0; starter and lock tracked despite `*.lock` and `tests/` global ignores; Go accepted none and separated TODO and skip (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces and an ampersand | reviewer
 - FAIL | Create a Python project with UV_OFFLINE=1 and an empty uv cache; restore the cache and run the printed recovery steps in sh | lock failure left no .git; recovery committed uv.lock but omitted the starter test under the global `tests/` ignore (AC-4) | Linux, isolated Git config | reviewer
@@ -86,13 +85,14 @@ Findings:
 ## Exact next steps
 
 1. Review the task in a different agent with the `review` skill.
-2. Push, wait for CI on Linux, macOS, and Windows, then accept.
+2. After a PASS, accept. CI passed at 273d5d2; commits after it change only `HANDOFF.md` unless this file says otherwise.
 
 ## Blockers / open questions
 
 - Decided by the user on 2026-12-31 (`TASK.md`, Context): one standard format for project facts, no interpretation of other wording or Markdown, and a limit on which findings block (D-012, E-028, item 5).
 - Decided by the user on 2026-12-27: the version is `0.2.0.dev0` until the user releases `0.2.0` (D-010). Without `--template-path` this checkout stops with an error, as intended.
-- Unverified: the terminal questions and the starter on macOS and Windows; only CI's automated tests cover them there.
+- On macOS and Windows, only CI's automated tests cover the terminal questions and the starter; nobody has used them there by hand.
+- Known limitation, development only: with uncommitted template changes, Copier leaves files that match the user's global ignore rules out of the rendered project.
 - `test_starter_commands_work` runs the real uv and downloads packages when uv's cache is empty.
 - Known limitation: printed commands are quoted for POSIX shells, and for PowerShell on Windows. In cmd.exe a path containing the name of a set variable between percent signs is expanded; cmd.exe has no quoting for that.
 
