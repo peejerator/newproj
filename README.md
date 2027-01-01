@@ -2,7 +2,7 @@
 
 Create and adopt projects whose state lives in the repository, not in an AI chat, so work can move between AI tools (Claude Code, Codex, GitHub Copilot, and others) and between macOS and Windows.
 
-Status: in development (Phase 1). Not ready for use.
+Status: in use on the author's own projects. Before v1.0.0, any release may change how it works; see `CHANGELOG.md`.
 
 ## What it does
 
@@ -14,12 +14,14 @@ Generated projects carry `AGENTS.md` (project instructions), `TASK.md` (intended
 
 ## Install
 
-Once a release exists:
+Needs `git` and `uv`, and `gh` to create GitHub repositories.
 
 ```bash
-uv tool install git+https://github.com/peejerator/newproj@v<version>
+uv tool install git+https://github.com/peejerator/newproj@v0.2.0
 newproj doctor
 ```
+
+Run the same install command with a newer version to upgrade.
 
 ## Answers for `newproj new`
 

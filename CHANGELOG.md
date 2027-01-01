@@ -2,7 +2,9 @@
 
 All notable changes to `newproj` are recorded here, one section per release (spec section 25).
 
-## Unreleased
+## v0.2.0
+
+Projects are complete as soon as they are created.
 
 - `newproj new` leaves nothing blank silently. It asks for every project fact that `AGENTS.md` and `README.md` contain, including who makes commits and which areas always need extra care. Answer `skip` to leave an item out or `todo` to keep it as a TODO; the last lines it prints list both.
 - `newproj new` without a terminal now needs every answer as an option (`--language`, `--license`, `--description`, and so on; see `newproj new --help`). It lists all missing options and writes nothing. Before, it used default answers.
