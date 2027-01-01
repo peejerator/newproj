@@ -40,7 +40,7 @@ complete
 - PASS | newproj new and newproj adopt without --template-path | stop with an error, nothing written (D-010) | Linux | implementer
 - PASS | newproj adopt on a repository with a few facts in the standard format | lists each other fact with the line to write, and the TODO by line, covers AC-8 | Linux | implementer
 - PASS | the fact check on the user's eight local projects that have these files, read only | no crash; the two TODOs from the old template found; reworded or absent facts listed | Linux | implementer
-- PASS | CI run 53065256793 at 273d5d2: uv run pytest and state.py under Python 3.9 | 803 passed, 12 skipped on each system; on Windows the PowerShell quoting and cd tests ran, and the 12 POSIX shell cases were skipped | GitHub Actions on Linux, macOS, and Windows | implementer
+- PASS | CI run 53068044365 at 27f3551: uv run pytest and state.py under Python 3.9 | 804 passed, 12 skipped on each system; on Windows the PowerShell quoting and cd tests ran, and the 12 POSIX shell cases were skipped | GitHub Actions on Linux, macOS, and Windows | implementer
 - PASS | uv run pytest | 803 passed, 12 skipped, one expected Copier dirty-template warning, 161.31 s (AC-10) | isolated HEAD snapshot, TMPDIR with spaces, Linux arm64, Python 3.14.8, uv 0.13.1 | reviewer
 - PASS | Create word-count and go-tool in pseudo-terminals and run all five listed Python commands | blank choice and text answers retried; all commands exited 0; run printed word-count 0.1.0; clean-template initial commit contained the starter and lock; Go accepted none and reported TODO and skip separately (AC-1, AC-3 to AC-5, AC-11) | Linux, paths with spaces and an ampersand, global `tests/` and `*.lock` ignores | reviewer
 - PASS | Create a Python project with UV_OFFLINE=1 and an empty UV_CACHE_DIR, then run the printed recovery steps with normal uv access | failure left no .git; recovery tracked the starter and lock despite core.excludesFile rules (AC-4) | Linux, clean template | reviewer
@@ -86,7 +86,7 @@ Findings:
 ## Exact next steps
 
 1. Review the task in a different agent with the `review` skill.
-2. After a PASS, accept. CI passed at 273d5d2; commits after it change only `HANDOFF.md` unless this file says otherwise.
+2. After a PASS, accept. CI passed at 27f3551; the commits after it change only `HANDOFF.md`.
 
 ## Blockers / open questions
 
