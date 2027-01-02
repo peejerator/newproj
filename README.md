@@ -1,6 +1,6 @@
 # newproj
 
-Create and adopt projects whose state lives in the repository, not in an AI chat, so work can move between AI tools (Claude Code, Codex, GitHub Copilot, and others) and between macOS and Windows.
+Create and adopt projects whose state lives in the repository, not in an AI chat, so work can move between AI tools (Claude Code, Codex, GitHub Copilot, and others).
 
 Status: in use on the author's own projects. Before v1.0.0, any release may change how it works; see `CHANGELOG.md`.
 
@@ -10,7 +10,7 @@ Status: in use on the author's own projects. Before v1.0.0, any release may chan
 - `newproj adopt [path]` adds the same structure to an existing repository without overwriting its files, reports what needs review, and leaves the changes uncommitted for the `bootstrap` skill and the user.
 - `newproj doctor` checks the machine and the project for problems.
 
-Generated projects carry `AGENTS.md` (project instructions), a short agent protocol, and three skills that any repo-aware AI tool can follow: `handoff`, `accept`, and `bootstrap`. `TASK.md` (intended work) and `HANDOFF.md` (reported progress) stay empty unless you ask for a tracked task, or unfinished work has to move to another tool or computer.
+Generated projects carry `AGENTS.md` (project instructions), a short agent protocol, and three skills that any repo-aware AI tool can follow: `handoff`, `accept`, and `bootstrap`. `TASK.md` (intended work) and `HANDOFF.md` (reported progress) stay empty unless you ask for a tracked task, or unfinished work has to move to another tool.
 
 ## Working in a project
 
@@ -18,7 +18,7 @@ In OMP, `/implement` is the normal way to work:
 
 - `/implement <request>` plans, implements, and proves a change, has another model review it, and fixes what blocks. It uses no workflow files and leaves the change uncommitted.
 - `/implement plan <request>` starts a tracked task, for work that spans sessions or needs a recorded review. It asks its questions, shows the acceptance criteria, and after you confirm them writes `TASK.md` on a new branch and stops.
-- `/implement` without a request carries out the tracked task, with at most three reviews. `/implement task <instruction>` does the same with an instruction for it. Then `/skill:accept` prepares the acceptance commit, the only one that is just bookkeeping.
+- `/implement` without a request carries out the tracked task, with at most three reviews unless you ask for another. `/implement task <instruction>` does the same with an instruction for it. Then `/skill:accept` prepares the acceptance commit, the only one that is just bookkeeping.
 
 The first word, `plan` or `task`, selects the form. Every other request is ordinary work, also while a task is active. In Claude Code and Codex, ask for a change as usual; `/handoff` and `/accept` (`$handoff` and `$accept` in Codex) work there too.
 

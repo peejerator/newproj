@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Use when unfinished work has to move to another tool or computer, when the user asks to continue, to pick up where an earlier agent left off, or where a task stands, or when the user asks to write or update TASK.md or HANDOFF.md. Ordinary requests do not need it.
+description: Use when unfinished work has to move to another tool, when the user asks to continue, to pick up where an earlier agent left off, or where a task stands, or when the user asks to write or update TASK.md or HANDOFF.md. Ordinary requests do not need it.
 ---
 
 # Handoff
@@ -43,7 +43,7 @@ Set `## Status` to `in progress` before the first change, and update `HANDOFF.md
 1. If `TASK.md` is neutral, write it from the user's request, on a task branch (see `TASK.md` below).
 2. Update `HANDOFF.md` (see below), so that its next steps can be followed without this session.
 3. Run the state check. Fix violations in `HANDOFF.md`. Record one in an active `TASK.md` as a blocker instead of fixing it.
-4. On the same computer, leave both files uncommitted. Uncommitted work does not reach another computer: there, the work, `TASK.md`, and `HANDOFF.md` go together in one commit on the task branch. Commit it if you may; otherwise stage it and print the command. Print the push command for the user.
+4. Leave the work and both files uncommitted: the next tool continues in the same checkout.
 
 ## `TASK.md`
 

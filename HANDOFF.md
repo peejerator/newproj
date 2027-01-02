@@ -11,9 +11,9 @@ complete
 
 ## Completed
 
-- AC-1, AC-2: protocol of 516 words, and no workflow files for ordinary requests; the words given to `/implement` alone select its mode
+- AC-1, AC-2: protocol of 514 words, and no workflow files for ordinary requests; the words given to `/implement` alone select its mode
 - AC-3, AC-4: `template/.omp/config.yml`, and `template/.omp/RULES.md.jinja`, which includes the protocol
-- AC-5, AC-9: `accept`, `handoff` (with resuming and `state.py`), and `bootstrap`, 2,172 words together; `docs/PROMPTS.md` removed
+- AC-5, AC-9: `accept`, `handoff` (with resuming and `state.py`), and `bootstrap`, 2,136 words together; `docs/PROMPTS.md` removed
 - AC-6, AC-7, AC-13: `omp/commands/implement.md`, `omp/agents/`, and `scripts/install_omp.py`
 - AC-8: formats unchanged; the last v0.2.0 task files are a test fixture
 - AC-10: doctor reports `.agents/skills/resume/SKILL.md` as the older workflow, once
@@ -38,7 +38,7 @@ complete
 - PASS | omp -p "/implement plan ...", confirmation, /implement in a new session, after support for unconverted projects was removed | task branch created from main, one implementation commit, review 1 PASS and left uncommitted, no planning or review skill opened, covers AC-7 and AC-13 | Linux, throwaway projects | implementer
 - PASS | omp -p /implement in a new session with three failed reviews recorded | stopped without a fourth review; "/implement task <instruction>" then fixed the finding and had one more, which passed, covers AC-7 | Linux, throwaway projects | implementer
 - PASS | omp -p "I'm moving this to another tool; wrap up" with unfinished work on main, then /implement in a new session, after the same fix | task branch created, work finished, committed, and reviewed PASS, covers AC-5 and AC-7 | Linux, throwaway projects | implementer
-- PASS | fixtures B9 and B11 with omp -p, B11 again after the fix for the second review | scripted checks pass; resumed at the right step, and wrote both files on a new task branch without a commit | Linux, throwaway projects | implementer
+- PASS | fixtures B9 and B11 with omp -p, B11 again after the rule for switching computers was removed | scripted checks pass; resumed at the right step, and wrote both files on a new task branch without a commit | Linux, throwaway projects | implementer
 - PASS | git diff on docs/spec.md, docs/DECISIONS.md, docs/ERRATA.md | spec unchanged, the others only appended, covers AC-11 | Linux | implementer
 - NOT RUN | CI on macOS and Windows | needs a push, which the user makes | none | implementer
 - PASS | uv run pytest | 714 passed, 12 skipped, 2 Copier warnings; AC-1, AC-5, AC-8 to AC-10, AC-12 | Linux arm64, Python 3.13.5 | reviewer
@@ -97,7 +97,8 @@ Findings:
 
 ## Blockers / open questions
 
-- After the third review the user decided to drop support for projects that have not moved to the new workflow, and approved the change to AC-7 and the removal of AC-14. The user asked for this further review.
+- After the fourth review the user decided that AC-7 allows one more review for each explicit request, and that the workflow assumes one computer, so the rule that committed `HANDOFF.md` for a move to another computer is removed. The user asked for a fifth review.
+- After the third review the user decided to drop support for projects that have not moved to the new workflow, and approved the change to AC-7 and the removal of AC-14. The user asked for the fourth review.
 - The live runs used project copies of the command and the agents in `.omp/`, because the installed ones must not change before the review passes.
 - The failed review in the tracked run was provoked with a planted flaw.
 

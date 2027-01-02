@@ -11,7 +11,7 @@ These rules apply to every agent in this repository, in every session. The user'
 
 ## Tracked tasks
 
-`TASK.md` (the contract) and `HANDOFF.md` (the progress report) are used only when the user asks for a tracked task, or when unfinished work has to move to another tool or computer. An interrupted session alone is not a reason.
+`TASK.md` (the contract) and `HANDOFF.md` (the progress report) are used only when the user asks for a tracked task, or when unfinished work has to move to another tool. An interrupted session alone is not a reason.
 
 - To continue a tracked task, or to move unfinished work, use the `handoff` skill.
 - Never edit an active `TASK.md`. Put progress and concerns in `HANDOFF.md`, which is a report, never proof.

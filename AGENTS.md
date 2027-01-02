@@ -1,6 +1,6 @@
 # newproj
 
-`newproj` is a cross-platform Python CLI and Copier template that creates and adopts projects whose state lives in repository files (`AGENTS.md`, `TASK.md`, `HANDOFF.md`) instead of AI chat history, so work can move between AI tools and between macOS and Windows. The design is specified in `docs/spec.md` (revision 10, frozen).
+`newproj` is a cross-platform Python CLI and Copier template that creates and adopts projects whose state lives in repository files (`AGENTS.md`, `TASK.md`, `HANDOFF.md`) instead of AI chat history, so work can move between AI tools. The design is specified in `docs/spec.md` (revision 10, frozen).
 
 ## Agent protocol
 

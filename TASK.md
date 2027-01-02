@@ -16,15 +16,15 @@ Projects made with newproj carry a short workflow that fits one person using OMP
 
 Agreed task branch: `trim-workflow`. Agreed target: `main`. v0.2.0 is tagged at the base commit.
 
-Acceptance criteria confirmed by the user: 2027-01-01. Changed with the user's approval on 2027-01-01, after the third review: AC-14 removed, and AC-7 limited to projects on the new workflow.
+Acceptance criteria confirmed by the user: 2027-01-01. Changed with the user's approval on 2027-01-01, after the third review: AC-14 removed, and AC-7 limited to projects on the new workflow. Changed again with the user's approval on 2027-01-01, after the fourth review: AC-7 allows another review when the user asks for it, and the workflow assumes one computer.
 
 Decided by the user:
 
-- Work happens on one computer about 99% of the time, mostly in OMP. Claude Code and Codex must still be able to work in a generated project.
+- Work happens on one computer only, mostly in OMP. The workflow has no rules for moving work to another computer. Claude Code and Codex must still be able to work in a generated project.
 - Use `TASK.md` and `HANDOFF.md` only for work that spans sessions or needs a formal review, and drop most of the format rules.
-- `/implement` is the normal way to work. It plans, implements, proves the result, and has it reviewed, with at most three reviews per task.
+- `/implement` is the normal way to work. It plans, implements, proves the result, and has it reviewed, with at most three reviews per task unless the user asks for another.
 - `/implement` replaces the `start-task` and `review` skills. `/implement` takes over what is still useful in them: agreeing on criteria before work starts, and the independent review with a record.
-- A project uses `TASK.md` and `HANDOFF.md` only when the user asks for a tracked task, or when unfinished work has to move to another tool or computer. An interrupted OMP session alone is not a reason.
+- A project uses `TASK.md` and `HANDOFF.md` only when the user asks for a tracked task, or when unfinished work has to move to another tool. An interrupted OMP session alone is not a reason.
 - Review records are not committed one by one. The record stays uncommitted in `HANDOFF.md` while the task runs, and the acceptance commit message states the outcome.
 - `/implement` has one installed copy for all projects, with its source in this repository.
 - The `resume` skill is merged into `handoff`, and `docs/PROMPTS.md` is removed.
@@ -59,7 +59,7 @@ The agent commits on the task branch. The user makes every other commit and ever
 - AC-4: In OMP, the main agent and its subagents have the protocol's rules without being told to open a file.
 - AC-5: The template has three skills: `accept`, `handoff`, and `bootstrap`. `handoff` covers both stopping and resuming. Their `SKILL.md` files total at most 2,500 words.
 - AC-6: A tracked task that goes from planning through a failed review, a fix, a passing review, and acceptance adds at most one commit that changes only `TASK.md` and `HANDOFF.md`. The acceptance commit message states the review outcome and the reviewing model.
-- AC-7: `/implement` and its reviewer agents are stored in this repository, with one documented command that installs them into the user's OMP settings. In a project with the new workflow, they need no skill from the project for planning or reviewing, and the limit of three reviews per task still holds in a new session.
+- AC-7: `/implement` and its reviewer agents are stored in this repository, with one documented command that installs them into the user's OMP settings. In a project with the new workflow, they need no skill from the project for planning or reviewing, and the limit of three reviews per task still holds in a new session. Only an explicit request from the user after that limit allows another review, one for each request.
 - AC-13: `/implement plan <request>` starts a tracked task: it asks its questions with recommendations, shows the criteria, and after the user confirms them writes `TASK.md` on a task branch and stops without implementing. A later `/implement` with no request carries that task out.
 - AC-8: The formats of `TASK.md` and `HANDOFF.md` do not change, and `state.py check` accepts files written with v0.2.0.
 - AC-9: `docs/PROMPTS.md` is no longer generated.
