@@ -40,7 +40,7 @@ complete
 - PASS | omp -p "I'm moving this to another tool; wrap up" with unfinished work on main, then /implement in a new session, after the same fix | task branch created, work finished, committed, and reviewed PASS, covers AC-5 and AC-7 | Linux, throwaway projects | implementer
 - PASS | fixtures B9 and B11 with omp -p, B11 again after the rule for switching computers was removed | scripted checks pass; resumed at the right step, and wrote both files on a new task branch without a commit | Linux, throwaway projects | implementer
 - PASS | git diff on docs/spec.md, docs/DECISIONS.md, docs/ERRATA.md | spec unchanged, the others only appended, covers AC-11 | Linux | implementer
-- NOT RUN | CI on macOS and Windows | needs a push, which the user makes | none | implementer
+- FAIL | CI run 53238600663 at 5fbdcd0 | Linux and macOS passed; Windows: 713 passed, 1 failed, test_install_omp, which wrote its own file with CRLF. Fixed in the test only, not yet run on Windows | GitHub Actions | CI
 - PASS | uv run pytest | 714 passed, 12 skipped, 2 Copier warnings; AC-1, AC-5, AC-8 to AC-10, AC-12 | Linux arm64, Python 3.13.5 | reviewer
 - PASS | omp -p --mode json /implement on double.py and triple.py | both ordinary requests were independently reviewed and left workflow files untouched; the second ran alongside an active task and both reviewers excluded the workflow files from the diff; AC-2 | OMP 19.8.14, throwaway projects | reviewer
 - PASS | omp skill list; claude -p with init slash_commands; codex exec and codex app-server skills/list | accept, bootstrap and handoff registered by name in all three tools; no OMP warnings; Claude and Codex completed ordinary edits without touching task files; AC-3 | OMP 19.8.14, Claude Code 2.1.358, Codex CLI 0.179.0, throwaway projects | reviewer
@@ -88,9 +88,9 @@ Findings:
 
 ## Exact next steps
 
-1. Independent review of the whole change against the changed `TASK.md`. This task runs on the workflow of its base commit (`TASK.md`, Scope), and the `review` skill is removed here: read it with `git show 330fb34:template/.agents/skills/review/SKILL.md`. `state.py` is now at `template/.agents/skills/handoff/scripts/state.py`.
-2. After a PASS, run `uv run python scripts/install_omp.py`, which replaces the installed `/implement` and reviewer agents.
-3. The user pushes, waits for CI, and accepts.
+1. The user pushes and waits for CI, which must pass on Windows too.
+2. The fix in `tests/test_agent_content.py` came after the sixth review, so its PASS is no longer current. The user either asks for another review or accepts explicitly without a current PASS.
+3. The user accepts. The new `/implement` and reviewer agents are installed already.
 
 ## Blockers / open questions
 

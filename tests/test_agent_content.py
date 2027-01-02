@@ -322,8 +322,8 @@ def test_review_count() -> None:
 
 def test_install_omp(tmp_path: Path) -> None:
     (tmp_path / "commands").mkdir()
-    (tmp_path / "commands" / "implement.md").write_text("old\n", encoding="utf-8")
-    (tmp_path / "commands" / "other.md").write_text("mine\n", encoding="utf-8")
+    (tmp_path / "commands" / "implement.md").write_text("old\n", encoding="utf-8", newline="\n")
+    (tmp_path / "commands" / "other.md").write_text("mine\n", encoding="utf-8", newline="\n")
     subprocess.run([sys.executable, str(ROOT / "scripts" / "install_omp.py"), "--dest", str(tmp_path)], check=True,
                    capture_output=True)
     sources = [p for p in OMP.rglob("*") if p.is_file()]
