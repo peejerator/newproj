@@ -382,3 +382,17 @@ Resolution:
 8. Section 23.2: fixture B11 now says that the work moves to another tool, because reaching a limit is no longer a reason to write the files, and checks that the task is on its own branch. B10 covers three skills. B12 and B13 (E-026) tested the removed `start-task` skill and are removed with their driver.
 
 Projects made with v0.1.0 or v0.2.0 keep their own protocol and skills until they are moved to this workflow. `/implement` does not support tracked tasks in them. This entry supersedes the listed errata only where they conflict with it.
+
+## E-030: Reviewers start no AI sessions, and a recheck keeps earlier results
+
+Date: 2027-01-01
+Sections: 13.6, 17.6; E-011, E-029
+
+Observed failure: the six reviews of the task behind E-029 started about 84 AI sessions to test the workflow live, many of them full `/implement` runs with reviewers of their own. Each review after the first checked every criterion again. The first three took the user's 5-hour ChatGPT limit from 2% to 95%. The user approved the following on 2027-01-01.
+
+Resolution:
+
+1. A reviewer agent never starts an AI session. When only such a session can show that a criterion holds, the implementer runs it once and saves the full output outside the repository. The criterion is VERIFIED when the reviewer has read that output, it shows the behavior, and nothing it depends on has changed since. Otherwise it is NOT CHECKED. Every other check is still run by the reviewer or confirmed by CI.
+2. A review after a fix is a recheck. It covers the blocking findings, changed criteria, and what the fix touches. Other criteria keep the result and evidence of the earlier review, marked `From review <n>:`, and count toward PASS. A redesigned part, or three or more blocking findings, still gets a full review by a new reviewer.
+
+The format of the review record does not change.

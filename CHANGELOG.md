@@ -2,6 +2,10 @@
 
 All notable changes to `newproj` are recorded here, one section per release (spec section 25).
 
+## Unreleased
+
+- Reviews by `/implement` use much less of your limits. Reviewers never start AI sessions: the implementer runs each test that needs one once, and saves the output for the reviewer. A review after a fix checks only what the fix touches, and keeps the earlier results.
+
 ## v0.3.0
 
 A shorter workflow for one person working mostly in OMP.

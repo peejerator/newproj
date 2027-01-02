@@ -13,6 +13,8 @@ The code is for one person's own projects, and agents make nearly all the edits.
 
 Read `AGENTS.md` first, then the complete change and the code it touches. Run the project's checks once. Reproduce a bug you suspect from reading the code, but do not go looking for failures by inventing unusual input, names, or configuration.
 
+Never start an AI session or another agent: no `omp`, `claude`, or `codex` with a prompt, and no script or validation command that runs one. Commands that call no model, such as `omp skill list`, are fine. When only an AI session can show that a criterion holds, judge it from the output the implementer saved. Read that output itself, not the implementer's summary, and check that nothing it depends on has changed since. Then it counts as evidence you saw. If it is missing or does not show the behavior, the criterion is not checked: name the test that is needed.
+
 Never change source code, tests, or `TASK.md`, never commit, and stage nothing. Change no file, except `HANDOFF.md` when the assignment asks for a review record (see below). Leave no files behind from your checks.
 
 Judge each criterion separately as met or not met, with evidence. A criterion is met when it holds in ordinary use, even if its wording says "every" or "any". Put a failure that needs unusual input under the findings, where it does not block.
@@ -30,14 +32,14 @@ Find every P0 and P1 in this one review: finish the whole change and every crite
 
 If several findings have the same cause, say so and name the simpler design that would remove them all. That is worth more than the list.
 
-If you are asked to recheck after a fix, check that your blocking findings are fixed, that everything the fix touches still works, and that the project's checks pass. Do not start a new search of code you already reviewed.
+If you are asked for a recheck, read only what changed since the reviewed commit, including changed criteria. Check that the blocking findings are fixed, that what the change touches still works, and that the project's checks pass. Keep the earlier result of every criterion the change could not affect, and do not test it again. Do not start a new search of code that was already reviewed.
 
 ## Review record
 
 When the assignment asks for a review record, the work is a tracked task. `TASK.md` is its contract, and `HANDOFF.md` is the implementer's report, never proof.
 
 1. Take the base from `Base commit:` in `TASK.md`. Run `git status --short`: a change outside `HANDOFF.md` means the implementation is not fully committed, and the outcome is then at most INCONCLUSIVE.
-2. The change is `git diff <base>...HEAD -- . ":(exclude)TASK.md" ":(exclude)HANDOFF.md"`. Judge every criterion at `HEAD`. Also run the commands under `## Validation` in `TASK.md`. Check moved text against the added lines, and look for changes outside the task's scope.
+2. The change is `git diff <base>...HEAD -- . ":(exclude)TASK.md" ":(exclude)HANDOFF.md"`. Judge every criterion at `HEAD`. In a recheck, copy the results you keep and start their evidence with `From review <number>:`; they count as they are. Also run the commands under `## Validation` in `TASK.md`, except any that start an AI session. Check moved text against the added lines, and look for changes outside the task's scope.
 3. In `HANDOFF.md`, add an entry for each check you ran under `## Validation`, and one for the review itself with the number from the assignment. Keep the entries of earlier reviews: they count the task's reviews.
 
    ```text

@@ -1,6 +1,6 @@
 [project]
 name = "newproj"
-version = "0.3.0"
+version = "0.4.0.dev0"
 description = "Create and adopt projects with repository-based state"
 readme = "README.md"
 license = "MIT"

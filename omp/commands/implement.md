@@ -42,7 +42,8 @@ Tell me the design in a few lines, with the open-ended parts and the exact rule 
 2. Implement the design, and run the project's checks until they pass. Do not add code for input or setups I am unlikely to have.
 3. Use the result the way I will: the real command or screen, from a clean start, with ordinary input, and without options that exist only for development or tests. Passing tests do not replace this.
 4. Go through the criteria one at a time and get evidence for each from running it. "The code does this" is not evidence.
-5. Read your whole diff once as a reviewer would, and fix what you find.
+5. Some work can only be proved by running an AI session (`omp`, `claude`, `codex`), for example a change to agent instructions. Run each such test once, with the smallest request that shows the behavior, and always name the model with `--model`. Save its full output in a directory outside the repository for the reviewer, who may not start AI sessions. In task mode, name that directory in the `## Validation` entry. Repeat a test only when it failed or a later change affects what it shows. Ordinary code never needs one.
+6. Read your whole diff once as a reviewer would, and fix what you find.
 
 If a part keeps needing special cases while you do this, its design is wrong: go back to the plan for that part.
 
@@ -79,7 +80,9 @@ omp usage --json | jq -c '.reports[] | {provider, out: ((.metadata.limitReached 
 
 A review on your own provider is weaker evidence. Never use one for formal-risk work: stop and tell me instead.
 
-Start one new reviewer agent and wait for it. Give it the exact rules from step 1, word for word, as the chosen limits. Otherwise tell it neither how you solved the problem nor what you think is weak.
+In task mode, if `Outcome:` in `HANDOFF.md` is not `none`, the task was reviewed before: follow "Then have it reviewed again" in step 4 instead of the next paragraph.
+
+Start one new reviewer agent and wait for it. Give it the exact rules from step 1, word for word, as the chosen limits, and the directory with the output of any AI session tests. Otherwise tell it neither how you solved the problem nor what you think is weak.
 
 **Task mode.** Ask for a review record, and give it the review's number (the count plus one), the reviewer's `<tool/model>` for the record, and the state check command. When it finishes, check that `HEAD` has not moved, that `HANDOFF.md` is the only changed file, that the record's `Reviewed at:` and `Contract:` equal `git rev-parse HEAD` and `git hash-object TASK.md`, and that the state check passes. Never edit the record yourself: if it is malformed, send it back to that reviewer. Do not commit it.
 
@@ -93,14 +96,16 @@ Before changing anything, check each blocking finding against the code and look 
 
 - Wrong: do not change the code. Keep the evidence and give it to the reviewer next time. In task mode, record it under `## Blockers / open questions` in `HANDOFF.md`.
 - Needs me, such as a decision, a change to `TASK.md`, or evidence only I can supply: stop and ask.
+- Not checked, because the output of an AI session test is missing: run that test as in step 2, and do not change the code.
 - Real: ask why the bug was possible, and fix that. Look for the same mistake elsewhere and fix it there too. Several findings in one part usually mean that the part is open-ended: replace its rule with a simpler one as in step 1 instead of adding a case or an exception for each finding.
 
 Add a test when one would have caught the bug. Then prove the result again as in step 2. In task mode, update `HANDOFF.md` but leave `## Review` and the `review` entries as they are, and commit the fixes as in step 2.
 
 Then have it reviewed again, counting the reviews and choosing the provider as in step 3:
 
-- Normally, send the same reviewer a message (`write` to `agent://<its id>`) and wait for its answer. Give it the commit it reviewed, the new commit or the files you changed, and any finding you rejected with the evidence. Ask it to recheck its blocking findings and everything the fix touches, and, in task mode, to replace its record for the new `HEAD` under the next review number.
-- Start a new reviewer for a full review instead when you redesigned a part, when the review found three or more blocking problems, or when the first reviewer cannot be reached.
+- Normally, ask the same reviewer for a recheck: send it a message (`write` to `agent://<its id>`) and wait for its answer. Give it the commit it reviewed, the new commit or the files you changed, any finding you rejected with the evidence, and the output of any AI session test you repeated. Ask it to recheck only its blocking findings and what the fix touches, to keep its earlier result for everything else, and, in task mode, to replace its record for the new `HEAD` under the next review number.
+- If that reviewer cannot be reached or its provider is `out`, ask a new one for the same recheck, and give it the earlier review as well. In task mode, that is the record in `HANDOFF.md`.
+- Ask a new reviewer for a full review only when you redesigned a part or the last review found three or more blocking problems.
 
 Check the record as in step 3.
 
