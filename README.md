@@ -27,7 +27,7 @@ The first word, `plan` or `task`, selects the form. Every other request is ordin
 Needs `git` and `uv`, and `gh` to create GitHub repositories.
 
 ```bash
-uv tool install git+https://github.com/peejerator/newproj@v0.2.0
+uv tool install git+https://github.com/peejerator/newproj@v0.3.0
 newproj doctor
 ```
 

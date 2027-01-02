@@ -2,7 +2,7 @@
 
 All notable changes to `newproj` are recorded here, one section per release (spec section 25).
 
-## v0.3.0 (not released)
+## v0.3.0
 
 A shorter workflow for one person working mostly in OMP.
 
