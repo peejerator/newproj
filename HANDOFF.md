@@ -14,7 +14,7 @@ complete
 - AC-1, AC-2: protocol of 516 words, and no workflow files for ordinary requests; the words given to `/implement` alone select its mode
 - AC-3, AC-4: `template/.omp/config.yml`, and `template/.omp/RULES.md.jinja`, which includes the protocol
 - AC-5, AC-9: `accept`, `handoff` (with resuming and `state.py`), and `bootstrap`, 2,172 words together; `docs/PROMPTS.md` removed
-- AC-6, AC-7, AC-13, AC-14: `omp/commands/implement.md`, `omp/agents/`, and `scripts/install_omp.py`
+- AC-6, AC-7, AC-13: `omp/commands/implement.md`, `omp/agents/`, and `scripts/install_omp.py`
 - AC-8: formats unchanged; the last v0.2.0 task files are a test fixture
 - AC-10: doctor reports `.agents/skills/resume/SKILL.md` as the older workflow, once
 - AC-11: E-029 and D-013; AC-12: tests updated, B12 and B13 removed with the `start-task` skill
@@ -35,9 +35,9 @@ complete
 - PASS | omp -p asked for a rule that only the protocol has, without opening files | answered by the main agent and by a subagent, covers AC-4 | Linux, throwaway projects | implementer
 - PASS | omp -p --mode json "/implement <small request>", after the fix for the first review | implemented and reviewed; none of its 24 tool calls opened TASK.md or HANDOFF.md, no commit, covers AC-2 and AC-7 | Linux, throwaway projects | implementer
 - PASS | omp -p "/implement plan ..." then confirmation, /implement in new sessions, /skill:accept | nothing written before the confirmation; review 1 FAIL (planted flaw), fix, review 2 PASS; one commit with only task files, whose message has the outcome and the model, covers AC-6, AC-7, AC-13 | Linux, throwaway projects | implementer
+- PASS | omp -p "/implement plan ...", confirmation, /implement in a new session, after support for unconverted projects was removed | task branch created from main, one implementation commit, review 1 PASS and left uncommitted, no planning or review skill opened, covers AC-7 and AC-13 | Linux, throwaway projects | implementer
 - PASS | omp -p /implement in a new session with three failed reviews recorded | stopped without a fourth review; "/implement task <instruction>" then fixed the finding and had one more, which passed, covers AC-7 | Linux, throwaway projects | implementer
 - PASS | omp -p "I'm moving this to another tool; wrap up" with unfinished work on main, then /implement in a new session, after the same fix | task branch created, work finished, committed, and reviewed PASS, covers AC-5 and AC-7 | Linux, throwaway projects | implementer
-- PASS | the same steps in a copy of a project made by the v0.1.0 code | review PASS, accepted by its own accept skill, state.py check passes, covers AC-14 | Linux, throwaway projects | implementer
 - PASS | fixtures B9 and B11 with omp -p, B11 again after the fix for the second review | scripted checks pass; resumed at the right step, and wrote both files on a new task branch without a commit | Linux, throwaway projects | implementer
 - PASS | git diff on docs/spec.md, docs/DECISIONS.md, docs/ERRATA.md | spec unchanged, the others only appended, covers AC-11 | Linux | implementer
 - NOT RUN | CI on macOS and Windows | needs a push, which the user makes | none | implementer
@@ -91,14 +91,15 @@ Findings:
 
 ## Exact next steps
 
-1. Independent review of the fixes and the whole change. This task runs on the workflow of its base commit (`TASK.md`, Scope), and the `review` skill is removed here: read it with `git show 330fb34:template/.agents/skills/review/SKILL.md`. `state.py` is now at `template/.agents/skills/handoff/scripts/state.py`.
+1. Independent review of the whole change against the changed `TASK.md`. This task runs on the workflow of its base commit (`TASK.md`, Scope), and the `review` skill is removed here: read it with `git show 330fb34:template/.agents/skills/review/SKILL.md`. `state.py` is now at `template/.agents/skills/handoff/scripts/state.py`.
 2. After a PASS, run `uv run python scripts/install_omp.py`, which replaces the installed `/implement` and reviewer agents.
 3. The user pushes, waits for CI, and accepts.
 
 ## Blockers / open questions
 
+- After the third review the user decided to drop support for projects that have not moved to the new workflow, and approved the change to AC-7 and the removal of AC-14. The user asked for this further review.
 - The live runs used project copies of the command and the agents in `.omp/`, because the installed ones must not change before the review passes.
-- The failed review in the tracked run was provoked with a planted flaw. The v0.1.0 project was created for the test with the v0.1.0 code, not copied from a real project.
+- The failed review in the tracked run was provoked with a planted flaw.
 
 ## Relevant decisions
 

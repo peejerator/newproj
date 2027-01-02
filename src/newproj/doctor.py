@@ -302,8 +302,8 @@ def protocol_and_skills(report: Report, git: state.Git | None, root: Path) -> No
         ok = False
     if (root / OLDER_WORKFLOW).is_file():
         report.add("WARN", "The project has the older workflow of newproj v0.1.0 or v0.2.0",
-                   ["It keeps working, and /implement supports it. Its skills are not checked.",
-                    "Move it to the current workflow when no task is active."])
+                   ["/implement does not support its tracked tasks. Its skills are not checked.",
+                    "Finish an active task with the project's own skills, then move it to the current workflow."])
         return
     for name in (OMP_RULES, OMP_CONFIG):
         if not (root / name).is_file():

@@ -8,7 +8,7 @@ A shorter workflow for one person working mostly in OMP.
 
 - Ordinary requests use no workflow files. `TASK.md` and `HANDOFF.md` are only for a tracked task you ask for, or for unfinished work that moves to another tool or computer. Their formats are unchanged.
 - The agent protocol is about a quarter of its former length. OMP gives it to the main agent and to subagents from `.omp/RULES.md`.
-- `/implement` and its reviewer agents now live in this repository (`omp/`). `uv run python scripts/install_omp.py` installs them for every project. `/implement plan <request>` starts a tracked task, and `/implement` carries it out. Any other request is ordinary work, so an instruction for the active task now starts with `task`. It also works in projects made with v0.1.0 and v0.2.0.
+- `/implement` and its reviewer agents now live in this repository (`omp/`). `uv run python scripts/install_omp.py` installs them for every project. `/implement plan <request>` starts a tracked task, and `/implement` carries it out. Any other request is ordinary work, so an instruction for the active task now starts with `task`. It does not support tracked tasks in projects that still have the workflow of v0.1.0 or v0.2.0.
 - Three skills instead of six: `handoff` now also covers resuming, and `/implement` replaces `start-task` and `review`. `docs/PROMPTS.md` is gone.
 - A tracked task adds one commit that is only bookkeeping, the acceptance commit. It states the review's outcome and the reviewing model. The review record stays uncommitted in `HANDOFF.md` until then.
 - OMP lists each project skill once, without collision warnings.

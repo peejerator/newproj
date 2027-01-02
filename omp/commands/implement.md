@@ -13,12 +13,12 @@ Pick the mode from these words alone, without opening a file:
 - **Task mode**, when there are no words, or the first word is `task`. The work is the task in `TASK.md`, and any words after `task` are an instruction within it; if they go beyond the task, ask me. If `TASK.md` does not have `Status: active`, use quick mode instead.
 - **Quick mode**, for every other request. The work is my request, or the uncommitted changes if I gave none. If there are none either, say so and stop. Do not read, create, or update `TASK.md` or `HANDOFF.md`, and do not check whether a task is active.
 
-`TASK.md` is the contract of a tracked task and `HANDOFF.md` the report on it. In both, keep every header line and `##` heading exactly as it is. "The state check" is `uv run --no-project <script> check`, where `<script>` is `.agents/skills/handoff/scripts/state.py`, or `.agents/skills/resume/scripts/state.py` in a project with the older workflow, unless `AGENTS.md` gives its own command. Where an older project's protocol or skills say otherwise about planning, reviewing, or committing the start of a task or a review record, this command applies.
+`TASK.md` is the contract of a tracked task and `HANDOFF.md` the report on it. In both, keep every header line and `##` heading exactly as it is. "The state check" is `uv run --no-project .agents/skills/handoff/scripts/state.py check`, unless `AGENTS.md` gives its own command.
 
 ## Plan a tracked task
 
 1. Stop and tell me if `TASK.md` does not exist (the project has no tracked tasks), if it has `Status: active` (that task comes first), or if the working tree has changes other than a draft in `TASK.md`.
-2. The target branch is the one I name, otherwise the default branch. Stop and tell me if another branch is checked out. If the target has an upstream, run `git fetch`, and stop if that fails or the target is behind: I update it. For a `Status: draft` task, keep its settled decisions and stay on the task branch it names.
+2. The target branch, which the finished work goes into, is the default branch unless I name another as the target. Any other branch I name is the task branch to create. Stop and tell me if another branch is checked out. If the target has an upstream, run `git fetch`, and stop if that fails or the target is behind: I update it. For a `Status: draft` task, keep its settled decisions and stay on the task branch it names.
 3. Read the code involved and settle the facts yourself. Look for open-ended parts as in step 1 of the normal run, and for areas `AGENTS.md` lists as always formal tier or other high risk: say so and ask for my go-ahead.
 4. Ask me every decision that is mine, all at once, each with your recommendation and what it costs. When a recommendation introduces a mechanism, say how it works. Ask again only about what my answers raise.
 5. Show me the goal, the scope, the branch name, and the acceptance criteria (`AC-1`, `AC-2`, ...), and end your turn to wait for my confirmation. Each criterion describes the finished work, and a reviewer can check it with what is available here. Only my explicit confirmation of these criteria counts, never silence, a timeout, or my earlier answers. If I change something, show them again.
@@ -56,11 +56,10 @@ In task mode, set the status to `complete` and the next steps to what is left fo
 
 Skip the review when the change cannot alter behavior, such as wording, comments, or formatting, unless a task needs a recorded PASS. Say that you skipped it.
 
-In task mode, first count the reviews this task has had. It is the sum of these two, because older projects committed each review:
+In task mode, first count the reviews this task has had:
 
 ```bash
 grep -cE '^- (PASS|FAIL) \| review [0-9]+ \|' HANDOFF.md
-git log --oneline -E --grep='^Record .*review.*: (PASS|FAIL|INCONCLUSIVE)$' <Base commit>..HEAD | wc -l
 ```
 
 After three, never start another by yourself, in this session or a later one: see "When to stop" below.

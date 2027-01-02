@@ -381,4 +381,4 @@ Resolution:
 7. Section 20.7: doctor warns about a stale `HANDOFF.md` only when it has no local modifications. A project that has `.agents/skills/resume/SKILL.md` has the older workflow: doctor reports that as one WARN and does not check its skills.
 8. Section 23.2: fixture B11 now says that the work moves to another tool, because reaching a limit is no longer a reason to write the files, and checks that the task is on its own branch. B10 covers three skills. B12 and B13 (E-026) tested the removed `start-task` skill and are removed with their driver.
 
-Projects made with v0.1.0 or v0.2.0 keep their own protocol and skills, and `/implement` works in them. This entry supersedes the listed errata only where they conflict with it.
+Projects made with v0.1.0 or v0.2.0 keep their own protocol and skills until they are moved to this workflow. `/implement` does not support tracked tasks in them. This entry supersedes the listed errata only where they conflict with it.

@@ -313,19 +313,11 @@ def test_review_record_fits_the_handoff_format() -> None:
 
 
 def test_review_count() -> None:
-    """The two commands in /implement count uncommitted entries, and the commits of older projects."""
-    command = re.search(r"(?m)^(grep -cE .*) HANDOFF\.md$\n^(git log .*) <Base commit>\.\.HEAD",
-                        read(OMP / "commands" / "implement.md"))
+    """The command in /implement counts the review entries, and no other reviewer entry."""
+    command = re.search(r"(?m)^grep -cE '(.*)' HANDOFF\.md$", read(OMP / "commands" / "implement.md"))
     assert command
-    pattern = re.search(r"'(.*)'", command[1])
     entries = [review_entry(1), review_entry(2), "- PASS | uv run pytest | 3 passed | Linux | reviewer"]
-    assert pattern and [bool(re.search(pattern[1], line)) for line in entries] == [True, True, False]
-    grep = re.search(r"--grep='(.*)'", command[2])
-    assert grep
-    subjects = {"Record review of trivia helper: FAIL": True, "Record thermal model re-review: PASS": True,
-                "Record project conventions review: INCONCLUSIVE": True, "Fix review findings": False,
-                "Record AC-15 judgment; thermal model ready for review": False}
-    assert {subject: bool(re.search(grep[1], subject)) for subject in subjects} == subjects
+    assert [bool(re.search(command[1], line)) for line in entries] == [True, True, False]
 
 
 def test_install_omp(tmp_path: Path) -> None:

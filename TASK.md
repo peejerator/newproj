@@ -16,7 +16,7 @@ Projects made with newproj carry a short workflow that fits one person using OMP
 
 Agreed task branch: `trim-workflow`. Agreed target: `main`. v0.2.0 is tagged at the base commit.
 
-Acceptance criteria confirmed by the user: 2027-01-01
+Acceptance criteria confirmed by the user: 2027-01-01. Changed with the user's approval on 2027-01-01, after the third review: AC-14 removed, and AC-7 limited to projects on the new workflow.
 
 Decided by the user:
 
@@ -30,6 +30,7 @@ Decided by the user:
 - The `resume` skill is merged into `handoff`, and `docs/PROMPTS.md` is removed.
 - newproj is only for the user's own projects, and agents make nearly all edits.
 - Existing projects move to the new format in the task after this one, each when its active task is finished.
+- The new `/implement` does not support tracked tasks in projects that have not moved yet. It has no code or wording for them.
 
 Facts established on 2027-01-01:
 
@@ -58,9 +59,8 @@ The agent commits on the task branch. The user makes every other commit and ever
 - AC-4: In OMP, the main agent and its subagents have the protocol's rules without being told to open a file.
 - AC-5: The template has three skills: `accept`, `handoff`, and `bootstrap`. `handoff` covers both stopping and resuming. Their `SKILL.md` files total at most 2,500 words.
 - AC-6: A tracked task that goes from planning through a failed review, a fix, a passing review, and acceptance adds at most one commit that changes only `TASK.md` and `HANDOFF.md`. The acceptance commit message states the review outcome and the reviewing model.
-- AC-7: `/implement` and its reviewer agents are stored in this repository, with one documented command that installs them into the user's OMP settings. They need no skill from the project for planning or reviewing, and the limit of three reviews per task still holds in a new session.
+- AC-7: `/implement` and its reviewer agents are stored in this repository, with one documented command that installs them into the user's OMP settings. In a project with the new workflow, they need no skill from the project for planning or reviewing, and the limit of three reviews per task still holds in a new session.
 - AC-13: `/implement plan <request>` starts a tracked task: it asks its questions with recommendations, shows the criteria, and after the user confirms them writes `TASK.md` on a task branch and stops without implementing. A later `/implement` with no request carries that task out.
-- AC-14: The new `/implement` can review and finish a task in a project that still has the v0.1.0 workflow, and that project's `accept` skill accepts the result.
 - AC-8: The formats of `TASK.md` and `HANDOFF.md` do not change, and `state.py check` accepts files written with v0.2.0.
 - AC-9: `docs/PROMPTS.md` is no longer generated.
 - AC-10: `newproj doctor` reports no WARN or FAIL for a new project. For a project made with v0.1.0 or v0.2.0 it gives one WARN that the project has the older workflow, not one for each file.
@@ -77,7 +77,6 @@ The agent commits on the task branch. The user makes every other commit and ever
 
 - `uv run pytest`
 - In a new project, with the real tools: `omp skill list`; one small request with `/implement`; one tracked task from `/implement plan` to acceptance, including a failed review (AC-2, AC-3, AC-4, AC-6, AC-7, AC-13).
-- In a throwaway copy of a project made with v0.1.0, never in the real one: a tracked task through review and acceptance (AC-14).
 - In the new project, one small request in Claude Code and one in Codex (AC-3).
 - CI on Linux, macOS, and Windows must pass before merging. It is an integration check, not an acceptance criterion.
 
