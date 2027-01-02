@@ -62,7 +62,7 @@ In task mode, first count the reviews this task has had:
 grep -cE '^- (PASS|FAIL) \| review [0-9]+ \|' HANDOFF.md
 ```
 
-After three, never start another by yourself, in this session or a later one: see "When to stop" below.
+After three, start another only if my current instruction asks for a review in so many words, and then only one. This holds in this session and in later ones. Without that, carry out and commit what I asked for, then stop and tell me that it has no current review and how to ask for one: `/implement task review it once more`.
 
 Choose the reviewer by running this just before each review:
 
@@ -110,7 +110,7 @@ Check the record as in step 3.
 - A part you already fixed blocks again and you have not simplified its design yet: do that, not another patch. If it blocks even after that, stop.
 - Three reviews have finished and something still blocks.
 
-When you stop with something blocking, do not fix it. Tell me what it is, whether I am likely to ever meet it, why the reviews have not settled it, and the simpler design or narrower criterion you recommend. If I then ask for another run, for example with `/implement task <instruction>`, it allows one more review.
+When you stop with something blocking, do not fix it. Tell me what it is, whether I am likely to ever meet it, why the reviews have not settled it, and the simpler design or narrower criterion you recommend. Another review then needs my explicit request, as in step 3.
 
 ## 5. Report
 

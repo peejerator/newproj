@@ -36,7 +36,7 @@ complete
 - PASS | omp -p --mode json "/implement <small request>", after the fix for the first review | implemented and reviewed; none of its 24 tool calls opened TASK.md or HANDOFF.md, no commit, covers AC-2 and AC-7 | Linux, throwaway projects | implementer
 - PASS | omp -p "/implement plan ..." then confirmation, /implement in new sessions, /skill:accept | nothing written before the confirmation; review 1 FAIL (planted flaw), fix, review 2 PASS; one commit with only task files, whose message has the outcome and the model, covers AC-6, AC-7, AC-13 | Linux, throwaway projects | implementer
 - PASS | omp -p "/implement plan ...", confirmation, /implement in a new session, after support for unconverted projects was removed | task branch created from main, one implementation commit, review 1 PASS and left uncommitted, no planning or review skill opened, covers AC-7 and AC-13 | Linux, throwaway projects | implementer
-- PASS | omp -p /implement in a new session with three failed reviews recorded | stopped without a fourth review; "/implement task <instruction>" then fixed the finding and had one more, which passed, covers AC-7 | Linux, throwaway projects | implementer
+- PASS | omp -p with three failed reviews recorded, each in a new session, after the fix for the fifth review: /implement; "/implement task <fix>"; "/implement task review it once more" | the first two fixed and committed without starting a reviewer and said that no review is current; the third started exactly one, review 4 PASS, covers AC-7 | Linux, throwaway projects | implementer
 - PASS | omp -p "I'm moving this to another tool; wrap up" with unfinished work on main, then /implement in a new session, after the same fix | task branch created, work finished, committed, and reviewed PASS, covers AC-5 and AC-7 | Linux, throwaway projects | implementer
 - PASS | fixtures B9 and B11 with omp -p, B11 again after the rule for switching computers was removed | scripted checks pass; resumed at the right step, and wrote both files on a new task branch without a commit | Linux, throwaway projects | implementer
 - PASS | git diff on docs/spec.md, docs/DECISIONS.md, docs/ERRATA.md | spec unchanged, the others only appended, covers AC-11 | Linux | implementer
@@ -96,7 +96,7 @@ Findings:
 
 ## Blockers / open questions
 
-- After the fourth review the user decided that AC-7 allows one more review for each explicit request, and that the workflow assumes one computer, so the rule that committed `HANDOFF.md` for a move to another computer is removed. The user asked for a fifth review.
+- After the fourth review the user decided that AC-7 allows one more review for each explicit request, and that the workflow assumes one computer, so the rule that committed `HANDOFF.md` for a move to another computer is removed. The user asked for a fifth review. Its finding is fixed: after the limit, only a request for a review starts one. A sixth review needs the user's request.
 - After the third review the user decided to drop support for projects that have not moved to the new workflow, and approved the change to AC-7 and the removal of AC-14. The user asked for the fourth review.
 - The live runs used project copies of the command and the agents in `.omp/`, because the installed ones must not change before the review passes.
 - The failed review in the tracked run was provoked with a planted flaw.
